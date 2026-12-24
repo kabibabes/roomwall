@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Roomwall logo</title>
+<!-- Draws app/static/logo.jpg: 1000 x 1000 pixels, no other files needed. -->
+<style>body{margin:0}svg{display:block;width:1000px;height:1000px}</style>
+<svg id="logo" viewBox="0 0 1000 1000"></svg>
+<script>
+const defs=`<defs><filter id="g" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="22"/></filter><filter id="s" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7"/></filter><radialGradient id="d" cy=".45" r=".75"><stop stop-color="#7d0a44"/><stop offset=".6" stop-color="#37081f"/><stop offset="1" stop-color="#14020b"/></radialGradient></defs>`;
+const glow=(m,c,w=12)=>`<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="${c}" stroke-width="${w*2.2}" filter="url(#g)">${m}</g><g stroke="${c}" stroke-width="${w*1.3}" filter="url(#s)">${m}</g><g stroke="${c}" stroke-width="${w}">${m}</g><g stroke="#fff3f7" stroke-width="${w*.35}">${m}</g></g>`;
+const back='<rect width="1000" height="1000" fill="url(#d)"/>',tube=d=>`<path d="${d}"/>`;
+logo.innerHTML=defs+back+glow(tube('M290 210H545C760 210 775 495 605 555L745 790H595L475 580H425V790H290z')+tube('M425 330H530C605 330 605 460 530 460H425z'),'#ff2d4a',26);
+</script>

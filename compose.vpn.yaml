@@ -1,0 +1,41 @@
+# Optional: sends the server's requests to Chaturbate through a VPN tunnel.
+# Set COMPOSE_FILE=compose.yaml:compose.vpn.yaml in .env, so that every docker compose command uses both files.
+services:
+  roomwall:
+    depends_on:
+      vpn:
+        condition: service_healthy
+    environment:
+      PROXY_URL: http://vpn:8888
+
+  vpn:
+    image: qmcgaw/gluetun:v3.41.3
+    container_name: roomwall-vpn
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - vpn-data:/gluetun
+    environment:
+      VPN_SERVICE_PROVIDER: ${VPN_SERVICE_PROVIDER:?Set VPN_SERVICE_PROVIDER in .env}
+      VPN_TYPE: wireguard
+      WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:?Set WIREGUARD_PRIVATE_KEY in .env}
+      SERVER_COUNTRIES: ${SERVER_COUNTRIES:?Set SERVER_COUNTRIES in .env}
+      HTTPPROXY: "on"
+      HTTPPROXY_LISTENING_ADDRESS: ":8888"
+      UPDATER_PERIOD: 168h
+      UPDATER_VPN_SERVICE_PROVIDERS: ${VPN_SERVICE_PROVIDER}
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: "0.5"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  vpn-data:

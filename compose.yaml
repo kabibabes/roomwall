@@ -1,0 +1,28 @@
+services:
+  roomwall:
+    build: .
+    image: roomwall:local
+    container_name: roomwall
+    init: true
+    environment:
+      PROXY_URL: ${PROXY_URL:?Set PROXY_URL in .env}
+      TRUSTED_HOSTS: ${TRUSTED_HOSTS:-}
+      CATEGORIES: ${CATEGORIES:-f,m,c,t}
+    ports:
+      - ${LISTEN_ADDRESS:-127.0.0.1}:${LISTEN_PORT:-8982}:8982
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 200
+    mem_limit: 256m
+    cpus: "1.0"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
