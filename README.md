@@ -1,12 +1,16 @@
 # Roomwall
 
-Browse live Chaturbate rooms, pick as many as you like, and watch them together on one page.
+**Watch as many live Chaturbate rooms as you like, all on one screen.**
+
+One room rarely holds you all night. Put everyone you like on one wall, give the best show the big spot, and let the rest play underneath. When another room heats up, one click brings it to the front.
+
+There is nothing to learn. Press the heart on a room and it is on your wall.
+
+![The Wall page: one large stream with five smaller ones below it](docs/wall.jpg)
 
 ![The Browse page: search, filters, favourites and room cards beside a plan of the wall](docs/browse.jpg)
 
 ![Theatre mode on the Browse page: only room pictures, with the name and buttons on the one under the mouse](docs/theatre.jpg)
-
-![The Wall page: one large stream with five smaller ones below it](docs/wall.jpg)
 
 ![Theatre mode on the wall: only the videos, with the name and buttons on the one under the mouse](docs/wall-theatre.jpg)
 
@@ -16,19 +20,26 @@ The rooms, numbers and pictures in these screenshots are invented. The server wa
 
 > **Adults only.** Roomwall shows live adult streams from another website. It is an independent project with no link to Chaturbate. Use it only where that is legal, and follow Chaturbate's terms.
 
-## What it does
+## What you get
 
-- **Search and filter** live rooms by name, topic, tag, category, region, number of viewers and new rooms.
-- **Wall** with as many streams as your connection can carry, in four sizes: Spotlight is one large stream with small ones, and Small, Medium and Large put four, three or two equal streams in a row on a wide window. Small puts more in a row on a long wall. **Clear wall** empties it, and Undo brings the streams back.
-- **One stream with sound at a time.** Press the speaker on another stream and the sound moves there.
-- **Favourites** with their live state, and one button that puts the live ones on the wall. The star on a room saves it as a favourite; the heart puts it on the wall.
-- **Theatre mode** on both pages: only the room pictures, or only the videos on the wall, across the whole window. Names and buttons show on the one you point at. A round button at the bottom right holds the settings, and pointing at it also shows Leave.
-- **Preview** with sound before you add a room. The left and right arrow keys step through the rooms.
-- **Swap** the large Spotlight stream for another one in place. Any stream that goes private or offline says so and offers a swap.
-- **Live thumbnails** that refresh every 15 seconds while they are on screen.
-- **Phone, tablet and desktop** layouts, keyboard use and reduced motion.
+- **Everyone on one page.** Add as many rooms as your connection can carry. One click moves any of them into the big spot.
+- **Find your type fast.** Filter by tag, category, region, viewers or new rooms, or search a name or topic. The pictures refresh every 15 seconds, so you see who is worth a click.
+- **Look before you add.** Open a preview with sound, then flick from room to room with the left and right arrow keys until someone stops you.
+- **Hear only the one you want.** Sound comes from one room at a time. Press the speaker on another and the sound moves there.
+- **Favourites ready when you are.** Star the ones you like. Roomwall shows who is live, and one button puts them all on your wall.
+- **Nothing in the way.** Theatre mode leaves only the videos, edge to edge. Names and buttons show on the one you point at.
+- **No dead screens.** When a room goes private or offline, its place says so and offers you a swap.
+- **Fits the screen within reach.** Phone, tablet or desktop.
+- **Keeps to itself.** No account, no tracking, and the browser tab says only "Roomwall". Your wall, favourites and filters are saved only in your browser.
 
-Your wall, favourites and filters are saved only in your browser, separately for each web address. There are no accounts, no database, no cookies of its own and no tracking.
+## Good to know
+
+- **Four sizes.** Spotlight is one large stream with small ones below it. Small, Medium and Large put four, three or two equal streams in a row on a wide window, and Small puts more in a row on a long wall.
+- **Heart and star.** The heart puts a room on the wall. The star saves it as a favourite.
+- **Clear wall** empties the wall, and Undo brings the streams back.
+- **Theatre mode** works on both pages. The round button at the bottom right holds the settings, and pointing at it also shows Leave.
+- **Keyboard and reduced motion** are supported.
+- **Your choices** are saved separately for each web address you open Roomwall at. Roomwall has no database and sets no cookies of its own.
 
 The server receives searches and room names, because it looks them up for you. It keeps the answers in memory for a short time and writes neither to its log.
 
