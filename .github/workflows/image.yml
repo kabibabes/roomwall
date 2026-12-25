@@ -17,20 +17,24 @@ jobs:
           persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # Start it the way compose.yaml does and ask for the page, before anything is sent. The start asks Chaturbate nothing.
-      - name: Try the image
-        run: |
-          cp .env.example .env
-          docker compose up -d --build --wait --wait-timeout 90
-          curl -fsS http://127.0.0.1:8982/health
-          curl -fsS http://127.0.0.1:8982/ | grep -q '<title>Roomwall</title>'
-          docker compose exec -T roomwall test -s /licenses/LICENSE
-          docker compose logs
-          docker compose down
-
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: arm64
+
+      # Start it the way compose.yaml does and ask for the page, before anything is sent. The start asks Chaturbate nothing.
+      - name: Try the image on both kinds of processor
+        run: |
+          cp .env.example .env
+          for kind in amd64 arm64; do
+            export DOCKER_DEFAULT_PLATFORM=linux/$kind
+            docker compose up -d --build --wait --wait-timeout 180 || { docker compose logs; exit 1; }
+            docker compose exec -T roomwall python -c 'import platform; print(platform.machine())'
+            curl -fsS http://127.0.0.1:8982/health
+            curl -fsS http://127.0.0.1:8982/ | grep -q '<title>Roomwall</title>'
+            docker compose exec -T roomwall test -s /licenses/LICENSE
+            docker compose down
+          done
+
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
