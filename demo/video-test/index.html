@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3D0619">
+<title>How many live videos can your computer play at once? Free test</title>
+<meta name="description" content="A free one-minute test that adds videos until your browser starts to stutter, then tells you your number. Nothing to install.">
+<link rel="canonical" href="https://kabibabes.github.io/roomwall/video-test/">
+<meta property="og:title" content="How many live videos can your computer play at once?">
+<meta property="og:description" content="Take the one-minute test and compare your number.">
+<meta property="og:image" content="https://kabibabes.github.io/roomwall/video-test/picture.jpg">
+<meta property="og:url" content="https://kabibabes.github.io/roomwall/video-test/">
+<link rel="icon" href="../static/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../static/app.css">
+<link rel="stylesheet" href="test.css">
+<script type="module" src="test.js"></script>
+</head>
+<body>
+<main>
+  <h1>How many live videos can your computer play at once?</h1>
+  <p class="dare" id="dare" hidden></p>
+  <p>This test adds videos one group at a time until they start to stutter. It takes about a minute, and your computer works hard while it runs.</p>
+
+  <section class="box" id="intro">
+    <button type="button" class="btn pick big" id="start">Start the test</button>
+    <p class="soft">The videos are silent moving colours. Your result stays on your computer unless you share it.</p>
+  </section>
+
+  <section class="box" id="result" aria-labelledby="score" tabindex="-1" hidden>
+    <h2 id="score"></h2>
+    <p id="meaning"></p>
+    <div class="acts">
+      <button type="button" class="btn pick" id="share">Share my score</button>
+      <button type="button" class="btn line" id="again">Test again</button>
+    </div>
+    <p class="soft" id="said" role="status"></p>
+    <input type="text" id="link" aria-label="Link to your score" readonly hidden>
+  </section>
+
+  <section class="box">
+    <h2>Put them to use</h2>
+    <p>Roomwall is a free page you run yourself. It plays many live Chaturbate rooms on one screen. For adults (18+).</p>
+    <div class="acts">
+      <a class="btn pick" href="https://github.com/kabibabes/roomwall">Get Roomwall on GitHub</a>
+      <a class="btn line" href="../">Try the demo, safe for work</a>
+    </div>
+  </section>
+
+  <section>
+    <h2>Why videos stutter when many play</h2>
+    <p>Your computer unpacks every video separately. Most computers have a chip for that work, and the chip handles only so many videos at once. The processor takes the rest, and videos stutter when it cannot keep up.</p>
+    <p>Live videos also share your internet connection. Ten videos that use 2 Mbit/s each need 20 Mbit/s.</p>
+  </section>
+
+  <section>
+    <h2>“Blocked attempt to create a WebMediaPlayer”</h2>
+    <p>Chrome writes this message when one page opens too many players. The limit is 1,000 players today. In 2021, Chrome 92 stopped at 75 on computers and 40 on phones, so an old browser can refuse much earlier.</p>
+  </section>
+
+  <section>
+    <h2>How to play more at once</h2>
+    <ul>
+      <li>Close other tabs and programs that show video.</li>
+      <li>Let the browser use your graphics chip. In Chrome, open Settings, then System, and turn on “Use graphics acceleration when available”.</li>
+      <li>Pick a lower quality. A 540p picture has a quarter of the pixels of a 1080p picture.</li>
+      <li>Plug in your laptop. Many slow down on battery.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What the test measures</h2>
+    <p>Each video is 960 by 540 with 30 pictures a second. The test stops when more than one video in twenty loses pictures twice in a row, and at 100 videos. A real live stream can need more work, so treat your number as a guide.</p>
+  </section>
+</main>
+
+<dialog id="stage" aria-label="Test running">
+  <div class="stage-bar"><strong id="now" role="status">Loading the video…</strong><button type="button" class="btn small" id="stop">Stop</button></div>
+  <div id="grid"></div>
+</dialog>
+<noscript>The test needs JavaScript.</noscript>
+</body>
+</html>

@@ -28,6 +28,7 @@ shutil.copytree(page, out / "static", ignore=shutil.ignore_patterns("index.html"
 for name in ("art.js", "demo.js", "demo.css", "player.html"):
     shutil.copy(here / name, out / name)
 shutil.copy(here.parent / "docs" / "browse.jpg", out / "browse.jpg")
+shutil.copytree(here / "video-test", out / "video-test")
 
 script = out / "static" / "app.js"
 script.write_text(swap(script.read_text(), [
@@ -50,7 +51,7 @@ html = (page / "index.html").read_text().replace('"/static/', '"static/')
 """),
     ('<script type="module"', '<link rel="stylesheet" href="demo.css">\n<script defer src="art.js"></script>\n<script defer src="demo.js"></script>\n<script type="module"'),
     ('    <div class="marquee">', (here / "note.html").read_text() + '    <div class="marquee">'),
-    ('    <div class="more" id="more"></div>\n', '    <div class="more" id="more"></div>\n' + (here / "about.html").read_text()),
+    ('    <p class="credit soft">Roomwall is free. <a href="https://github.com/kabibabes/roomwall" target="_blank" rel="noreferrer">Get Roomwall</a></p>\n', (here / "about.html").read_text()),
     ("<noscript>Roomwall needs JavaScript to list and play rooms.</noscript>", "<noscript>The demo needs JavaScript.</noscript>"),
 ]))
 (out / ".nojekyll").touch()      # GitHub Pages then serves the files as they are
