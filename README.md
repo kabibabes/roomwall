@@ -13,18 +13,19 @@ There is nothing to learn. Press the heart on a room and it is on your wall.
 ## What you get
 
 - **Everyone on one page.** Add as many rooms as your connection can carry. One click moves any of them into the big spot.
-- **Find your type fast.** Filter by tag, category, region, viewers or new rooms, or search a name or topic. The pictures refresh every 15 seconds, so you see who is worth a click.
+- **Ask for everything you like at once.** Pick up to four tags, such as blonde and feet. Rooms with all of them come first, then the ones that come close. Suggestions appear as you type, with how many rooms are live for each.
+- **Find your type fast.** Filter by category, region, viewers or new rooms, or search a name or topic. The pictures refresh every 15 seconds, so you see who is worth a click.
 - **Look before you add.** Open a preview with sound, then flick from room to room with the left and right arrow keys until someone stops you.
 - **Hear only the one you want.** Sound comes from one room at a time. Press the speaker on another and the sound moves there.
 - **Favourites ready when you are.** Star the ones you like. Roomwall shows who is live, and one button puts them all on your wall.
-- **Nothing in the way.** Theatre mode leaves only the videos, edge to edge. Names and buttons show on the one you point at.
+- **Nothing in the way.** Theatre mode leaves only the videos, each one whole and as big as your screen allows. Names and buttons show on the one you point at.
 - **No dead screens.** When a room goes private or offline, its place says so and offers you a swap.
 - **Fits the screen within reach.** Phone, tablet or desktop.
 - **Keeps to itself.** No account, no tracking, and the browser tab says only "Roomwall". Your wall, favourites and filters are saved only in your browser. The videos come straight from Chaturbate, which sees you as it does on its own site.
 
 | Browse and pick | Theatre mode on the wall |
 | --- | --- |
-| ![The Browse page: search, filters, favourites and room cards beside a plan of the wall](docs/browse.jpg) | ![Theatre mode on the wall: only the videos, with the name and buttons on the one under the mouse](docs/wall-theatre.jpg) |
+| ![The Browse page with two tags chosen: rooms with both come first, beside a plan of the wall](docs/browse.jpg) | ![Theatre mode on the wall: only the videos, with the name and buttons on the one under the mouse](docs/wall-theatre.jpg) |
 | **Theatre mode while you browse** | **On your phone** |
 | ![Theatre mode on the Browse page: only room pictures, with the name and buttons on the one under the mouse](docs/theatre.jpg) | <img src="docs/phone.jpg" width="200" alt="The Browse page on a phone"> |
 

@@ -28,6 +28,12 @@ def site(request):
     if "room-list" in request.url.path:
         rows = [row("one", 2000), row("two", 150), row("one", 2000), row("three", 9, has_password=True), row("four", 5, img="javascript:x")]
         return httpx.Response(200, json={"rooms": rows, "total_count": 1 if "few" in str(request.url) else 200})
+    if "hashtags" in request.url.path:
+        g, page = request.url.params["g"], int(request.url.params["page"])
+        many = [{"hashtag": f"{g}{i}", "room_count": 1} for i in range(99)]
+        rows = {("f", 1): [{"hashtag": "Asian", "room_count": 30}, *many], ("f", 2): [{"hashtag": "feet", "room_count": 40}],
+                ("c", 1): [{"hashtag": "asian", "room_count": 20}, {"hashtag": "<b>", "room_count": 99}]}
+        return httpx.Response(200, json={"hashtags": rows.get((g, page), []), "total": 101})
     if "gone" in request.url.path:
         return httpx.Response(404, json={})
     return httpx.Response(200, json={"room_status": "private", "num_viewers": 7, "room_title": "Hi #x"})
@@ -43,6 +49,23 @@ with TestClient(main.app, base_url="http://127.0.0.1") as c:
     assert [r["name"] for r in c.get("/api/rooms?q=few").json()["rooms"]] == ["one"], "padding after the real results is dropped"
     p = dict(asked[0].params)
     assert p == {"limit": "90", "offset": "0", "keywords": "music", "genders": "c,f", "regions": "AS", "hashtags": "new", "new_cams": "true"}, p
+    c.get("/api/rooms?tag=feet,%23Asian,,feet")
+    assert asked[-1].params["hashtags"] == "asian,feet", "several tags go out as one search, in one order"
+    assert c.get("/api/rooms?tag=a,b,c,d,e").status_code == 422 and c.get("/api/rooms?tag=a,b%20c").status_code == 422
+    t = c.get("/api/tags").json()["tags"]
+    assert t[:2] == [["asian", 50], ["feet", 40]] and len(t) == 101, t[:3]
+    before = len(asked)
+    c.get("/api/tags")
+    assert len(asked) == before, "the tags are asked for once an hour"
+    main.tag_list["ask_at"], answer["code"] = 0.0, 403
+    assert c.get("/api/tags").json()["tags"][0] == ["asian", 50], "older tags cover a refusal"
+    asyncio.run(main.tag_list["lock"].acquire())
+    assert c.get("/api/tags").json()["tags"][0] == ["asian", 50], "nobody waits for the new list while there is an older one"
+    main.tag_list["lock"].release()
+    main.tag_list["tags"] = []
+    before = len(asked)
+    assert c.get("/api/tags").status_code == 502 and len(asked) == before, "after a refusal the site is left alone for a minute"
+    answer["code"] = 200
     c.get("/api/rooms?q=anyone")
     assert asked[-1].params["genders"] == "c,f", "only the listed categories are asked for, even with none ticked"
     n = len(asked)

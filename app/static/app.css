@@ -46,6 +46,12 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .seg button[aria-pressed=true] { background: var(--pick); color: var(--on-pick); }
 .field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 15px; }
 .field select, .field input { font-weight: 400; font-size: 16px; }
+.field > .soft { font-weight: 400; }
+.tags-on { display: flex; flex-wrap: wrap; gap: 8px; }
+.suggest { scroll-margin: 100px 0; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font-weight: 400; }
+.suggest li { min-height: 44px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: 8px; overflow-wrap: anywhere; }
+.suggest [role=option] { cursor: pointer; }
+.suggest [aria-selected=true], .suggest [role=option]:hover { background: var(--raised); }
 .tick { min-height: 44px; display: flex; align-items: center; gap: 12px; }
 .tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--pick); }
 legend { padding: 0; font-weight: 600; font-size: 15px; }
@@ -302,7 +308,14 @@ body.theatre { padding-bottom: 0; }
 .theatre .cards { --least: 270px; gap: 2px; grid-template-columns: repeat(auto-fill, minmax(var(--least), 1fr)); }
 .theatre[data-size=small] .cards { --least: 180px; }
 .theatre[data-size=large] .cards { --least: 470px; }
-.theatre .more { padding: 24px; }
+.theatre .cards { justify-content: center; grid-auto-rows: var(--row, auto); }
+.theatre .more { padding: 24px; scroll-snap-align: end; }
+.theatre .more:empty { display: none; }
+/* Scrolling comes to rest on whole rows: here for touch screens, in app.js for a mouse. A picture lower than its row
+   sits in the middle, and the band is the room above it. */
+@media (hover: none) { .snap { scroll-snap-type: y mandatory; } }
+.snap .theatre :is(.card, .tile:not(.lead)) { align-self: center; scroll-snap-align: start; scroll-margin-top: var(--band, 0px); }
+.snap .theatre .tile.lead { align-self: center; }
 .theatre .card, .theatre .card:hover { border-radius: 0; background: var(--screen); box-shadow: none; transform: none; container-type: inline-size; }
 .theatre .card:hover .pic img { scale: none; }
 .theatre .card-body { position: absolute; inset: auto 0 0; padding: 28px 10px 8px; flex-direction: row; align-items: flex-end; justify-content: space-between; background: linear-gradient(transparent, rgb(16 2 10 / .88) 45%); pointer-events: none; }
@@ -331,7 +344,7 @@ body.theatre { padding-bottom: 0; }
 }
 /* Theatre mode on the wall: the videos alone. The name and buttons lie over the top of the video, clear of the player's own controls. */
 .theatre .wall { min-height: 100dvh; padding: 0; gap: 0; align-items: center; background: var(--screen); }
-.theatre .stage { display: grid; align-content: center; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 2px; }
+.theatre .stage { display: grid; align-content: center; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 2px; grid-auto-rows: var(--row, auto); }
 .theatre .stage:has(.tile) .slot { display: none; }
 .theatre .stage:not(:has(.tile)) { max-width: 420px !important; padding: 24px; display: block; }
 .theatre .slot { width: 100%; min-height: 220px; }

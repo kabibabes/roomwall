@@ -4,7 +4,7 @@ import logging
 import os
 import re
 import time
-from collections import deque
+from collections import Counter, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -30,6 +30,9 @@ REGIONS = {"", "NA", "SA", "ER", "AS", "O"}
 NAME = re.compile(r"[a-z0-9_]{1,60}")
 TAG = re.compile(r"[\w-]{1,40}")
 LIST_PATH = "/api/ts/roomlist/room-list/"
+TAGS_PATH = "/api/ts/hashtags/tag-table-data/"
+TAGS_TTL, TAGS_PAGES = 3600, 6      # the list of tags in use is asked for once an hour, 100 tags a page
+PICKED_MAX = 4                      # tags in one search
 LIST_TTL, STATUS_TTL, FAIL_TTL, STALE_MAX = 60, 45, 10, 600   # seconds
 LISTS_MAX, STATES_MAX = 150, 1000   # answers kept: about 315 KB for a list and 21 KB for a room state
 WAIT_MAX = 20                       # seconds a visitor waits for one answer, retry included
@@ -56,6 +59,7 @@ failed: dict[tuple, float] = {}
 sent: deque[float] = deque(maxlen=SENT_MAX)   # when the latest requests to Chaturbate began
 locks: dict[tuple, asyncio.Lock] = {}
 gate = asyncio.Semaphore(3)
+tag_list = {"tags": [], "ask_at": 0.0, "lock": asyncio.Lock()}   # ask_at: when to ask for the tags again
 waiting = 0
 
 
@@ -188,7 +192,7 @@ def room(row: dict) -> dict:
         "viewers": row.get("num_users") or 0,
         "followers": row.get("num_followers") or 0,
         "subject": re.sub(r"\s*#\S+", "", row.get("room_subject") or "").strip(),
-        "tags": [str(t) for t in row.get("tags") or []][:8],
+        "tags": [str(t).lower() for t in row.get("tags") or []][:8],
         "location": row.get("location") or "",
         "started": row.get("start_timestamp"),
         "isNew": bool(row.get("is_new")),
@@ -201,21 +205,21 @@ async def rooms(
     q: str = Query("", max_length=80),
     genders: str = Query("", max_length=10),
     region: str = "",
-    tag: str = Query("", max_length=41),
+    tag: str = Query("", max_length=170),
     new: bool = False,
     least: int = Query(0, ge=0),
     offset: int = Query(0, ge=0, le=20000),
 ):
     wanted = sorted({g for g in genders.split(",") if g} or CATEGORIES)
-    tag = tag.strip().lstrip("#").lower()
-    if not set(wanted) <= set(CATEGORIES) or region not in REGIONS or (tag and not TAG.fullmatch(tag)):
+    tags = sorted({t.strip().lstrip("#").lower() for t in tag.split(",") if t.strip()})
+    if not set(wanted) <= set(CATEGORIES) or region not in REGIONS or len(tags) > PICKED_MAX or not all(TAG.fullmatch(t) for t in tags):
         raise HTTPException(422, "That filter is not available here.")
     params = {"limit": PAGE, "offset": offset}
     for key, value in (
         ("keywords", q.strip()),
         ("genders", ",".join(wanted)),
         ("regions", region),
-        ("hashtags", tag),
+        ("hashtags", ",".join(tags)),   # a room must carry them all
         ("new_cams", "true" if new else ""),
     ):
         if value:
@@ -238,6 +242,40 @@ async def rooms(
         "locked": len(rows) - len(open_rows),
         "matched": not words or any(w in text for w in words),
     }
+
+
+async def count_tags() -> list:
+    """Every tag in use with its number of live rooms, most used first. The site counts one category at a time."""
+    count = Counter()
+    for category in CATEGORIES:
+        for page in range(1, TAGS_PAGES + 1):
+            rows = (await ask(TAGS_PATH, {"page": page, "limit": 100, "g": category})).get("hashtags") or []
+            for row in rows:
+                name = str(row.get("hashtag") or "").lower()
+                if TAG.fullmatch(name):
+                    count[name] += int(row.get("room_count") or 0)
+            if len(rows) < 100:
+                break
+    if not count:
+        raise NoAnswer("no tags")
+    return count.most_common()
+
+
+@app.get("/api/tags")
+async def tags_in_use():
+    if tag_list["tags"] and tag_list["lock"].locked():      # someone is waiting for the new list already
+        return {"tags": tag_list["tags"]}
+    async with tag_list["lock"]:
+        if time.monotonic() >= tag_list["ask_at"]:
+            try:
+                tag_list["tags"] = await count_tags()
+                tag_list["ask_at"] = time.monotonic() + TAGS_TTL
+            except (NoAnswer, Busy, KeyError, TypeError, ValueError, AttributeError) as e:
+                log.warning("Chaturbate request failed: hashtags %s", e)
+                tag_list["ask_at"] = time.monotonic() + 60
+    if not tag_list["tags"]:
+        raise HTTPException(502, REFUSED)
+    return {"tags": tag_list["tags"]}
 
 
 @app.get("/api/status")

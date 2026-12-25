@@ -103,10 +103,11 @@ All visitors share the server's address, so the server limits itself:
 | Requests running or waiting for their turn | 30, each for 20 seconds at most |
 | The same list is asked for again after | 60 seconds |
 | The same room's state is asked for again after | 45 seconds |
+| The list of tags in use is asked for again after | One hour |
 | Answers kept in memory | 150 lists and 1,000 room states |
 | After a failure, the same request is sent again after | 10 seconds |
 
-When Chaturbate stops answering, answers up to ten minutes old are still used. A search costs one to three requests to Chaturbate, and so does each "Show more" or further scroll in Theatre mode. Each minute, an open wall costs one for each stream, and an open Browse page costs one for each favourite, 45 at most. Visitors who look at the same rooms share the answers.
+When Chaturbate stops answering, answers up to ten minutes old are still used. A search costs one to three requests to Chaturbate, and so does each "Show more" or further scroll in Theatre mode. With several tags it costs more, because each pair and each tag is a search of its own: up to 6 for two tags, 9 for three and 18 for four. The list of tags in use costs one to six for each category. Each minute, an open wall costs one for each stream, and an open Browse page costs one for each favourite, 45 at most. Visitors who look at the same rooms share the answers.
 
 ## Use it from your own scripts
 
@@ -181,7 +182,8 @@ browser ──── videos and thumbnails ────────────�
 
 | Address | Answer |
 | --- | --- |
-| `GET /api/rooms` | Live rooms. Accepts `q`, `genders`, `region`, `tag`, `new`, `least` (viewers) and `offset`. |
+| `GET /api/rooms` | Live rooms. Accepts `q`, `genders`, `region`, `tag`, `new`, `least` (viewers) and `offset`. `tag` takes up to four tags with commas between them, and lists only rooms that carry them all. |
+| `GET /api/tags` | The tags in use now with their number of live rooms, most used first: `{"tags": [["blonde", 177], …]}`. |
 | `GET /api/status?names=a,b` | State, viewers and subject of up to nine rooms. |
 | `GET /health` | `{"ok": true}` while the server runs. |
 | `GET /logo.jpg` | The logo, for app dashboards. |
@@ -195,10 +197,13 @@ Chaturbate does not document the parts used here, and they can change without no
 **Room list** (`/api/ts/roomlist/room-list/`)
 
 - It takes `limit` (100 at most), `offset`, `keywords`, `genders`, `regions` (`NA,SA,ER,AS,O`), `hashtags` and `new_cams=true`.
+- `hashtags=a,b` lists only rooms that carry both tags. So for "best match first" the page asks for all the chosen tags together, then for each two, then for each one.
 - Rooms come most watched first, with a few promoted rooms mixed in, so a page can hold more rows than `limit`.
 - A search with few results is padded with unrelated rooms after the real ones. `total_count` counts the real ones, and the server drops the rest.
 - A search with no result returns other rooms. The server then answers `matched: false` and the page says so.
 - No sort option was accepted, and rooms carry no HD marker.
+
+**Tags in use** (`/api/ts/hashtags/tag-table-data/`) takes `page`, `limit` (100 at most) and one category as `g`. It gives each tag with its number of live rooms. A room carries at most five tags.
 
 **Room state** (`/api/chatvideocontext/<room>/`) gives `room_status`, `num_viewers` and `room_title`. A 404 means there is no such room.
 

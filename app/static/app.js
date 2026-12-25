@@ -8,20 +8,21 @@ const SORTS = [['watched', 'Most watched'], ['started', 'Newest online'], ['name
 const SIZES = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']];
 // The wall's sizes and how many streams each puts in a row. Spotlight is one large stream with the others small.
 const WALL_SIZES = [['spotlight', 'Spotlight'], ...SIZES], IN_A_ROW = { small: 4, medium: 3, large: 2 };
-const NO_FILTERS = { genders: [], region: '', least: 0, tag: '', fresh: false };
+const NO_FILTERS = { genders: [], region: '', least: 0, tags: [], fresh: false };
 const DEFAULTS = { q: '', ...NO_FILTERS, sort: 'watched', wall: [], wallSize: 'spotlight', faves: [], theatre: false, size: 'medium' };
 const FAVES_MAX = 45;   // five status requests a minute at most
+const TAGS_MAX = 4;     // tags in one search, as on the server
 const MANY = 9;         // more videos than this can slow a phone or an old computer, so the page says so once
 const GAP = 10, THEATRE_GAP = 2, STRIP = 44, KEY = 'roomwall';
 
 const $ = (id) => document.getElementById(id);
-const phone = matchMedia('(max-width: 700px)'), touch = matchMedia('(hover: none)');
+const phone = matchMedia('(max-width: 700px)'), touch = matchMedia('(hover: none)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const S = load();
 let sound = null;          // name of the one room with sound on
 let swapAt = null;         // wall position the next pick replaces
 let view = 'browse';
 let filtersOpen = false;
-const emptyFeed = () => ({ rooms: [], order: [], cards: new Map(), grew: true, next: 0, total: null, locked: 0, matched: true, loading: false, error: '' });
+const emptyFeed = () => ({ rooms: [], order: [], cards: new Map(), grew: true, tags: S.tags, stages: tagStages(S.tags), next: 0, total: null, locked: 0, matched: true, loading: false, error: '' });
 let feed = emptyFeed();
 let request;
 const tiles = new Map();   // room name -> { el, screen, mode, ... }
@@ -34,6 +35,9 @@ function load() {
     const s = { ...DEFAULTS, ...saved };
     if (!Array.isArray(s.wall) || !Array.isArray(s.genders) || !Array.isArray(s.faves)) return { ...DEFAULTS };
     // Drop categories no longer offered. With only one offered there is nothing to choose.
+    // Before several tags were possible, one was kept as text.
+    s.tags = (Array.isArray(s.tags) && s.tags.length ? s.tags : [s.tag]).filter((t) => typeof t === 'string' && t).slice(0, TAGS_MAX);
+    delete s.tag;
     s.genders = CATEGORIES.length > 1 ? s.genders.filter((g) => CATEGORIES.some(([v]) => v === g)) : [];
     return s;
   } catch { return { ...DEFAULTS }; }
@@ -309,7 +313,7 @@ const activeFilters = () => [
   ...S.genders.map((g) => [CATEGORIES.find(([v]) => v === g)?.[1], () => { S.genders = S.genders.filter((x) => x !== g); }]),
   S.region && [REGIONS.find(([v]) => v === S.region)?.[1], () => { S.region = ''; }],
   S.least > 0 && [`${num(S.least)} or more watching`, () => { S.least = 0; }],
-  S.tag && [`#${S.tag}`, () => { S.tag = ''; }],
+  ...S.tags.map((t) => [`#${t}`, () => { S.tags = S.tags.filter((x) => x !== t); }]),
   S.fresh && ['New rooms only', () => { S.fresh = false; }],
 ].filter(Boolean);
 function filtersChanged(redrawForm = true) { save(); drawFilters(redrawForm); loadRooms(); }
@@ -319,22 +323,103 @@ const field = (label, control) => h('label', { class: 'field' }, h('span', {}, l
 function tick(label, key, on, onchange) {
   return h('label', { class: 'tick' }, h('input', { type: 'checkbox', key, checked: on, onchange: (e) => onchange(e.target.checked) }), label);
 }
+/* The Tag field: up to four tags, chosen from the ones in use. The form stays in place while the tags change, so
+   no click or focus is lost. */
+let tagsInUse = null;     // [tag, live rooms] of every tag, most used first; asked for when the field is first used
+let tagFields = 0;
+const cleanTag = (text) => text.trim().replace(/^#/, '').replace(/[^\p{L}\p{N}_-]/gu, '').toLowerCase().slice(0, 40);
+function seenTags() {      // the tags of the rooms on the page stand in until the full list arrives
+  const count = new Map();
+  for (const r of feed.rooms) for (const t of r.tags) count.set(t, (count.get(t) || 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1]).map(([t]) => [t]);
+}
+function tagMatches(text) {
+  const all = (tagsInUse?.length ? tagsInUse : seenTags()).filter(([t]) => !S.tags.includes(t));
+  return [...all.filter(([t]) => t.startsWith(text)), ...all.filter(([t]) => t.indexOf(text) > 0)];
+}
+function tagField() {
+  const id = `tags-${++tagFields}`, picked = h('div', { class: 'tags-on' });
+  const list = h('ul', { id, class: 'suggest', role: 'listbox', 'aria-label': 'Tags in use', hidden: true, onpointerdown: (e) => e.preventDefault() });
+  let active = -1;
+  const close = () => { list.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
+  const mark = (i) => {
+    const options = [...list.querySelectorAll('[role=option]')];
+    if (!options.length) return;
+    active = (i + options.length) % options.length;
+    options.forEach((o, n) => o.setAttribute('aria-selected', String(n === active)));
+    input.setAttribute('aria-activedescendant', options[active].id);
+    options[active].scrollIntoView({ block: 'nearest' });
+  };
+  const open = () => {
+    if (!tagsInUse) {
+      tagsInUse = [];
+      api('/api/tags').then((d) => {
+        const was = list.children[active]?.firstChild.textContent;
+        tagsInUse = d.tags;
+        if (list.hidden) return;
+        open();
+        if (was) mark(Math.max(0, [...list.children].findIndex((o) => o.firstChild.textContent === was)));
+      }, () => { tagsInUse = null; });
+    }
+    const text = cleanTag(input.value), hits = tagMatches(text).slice(0, 8);
+    list.replaceChildren(...hits.map(([t, rooms], i) => h('li', { id: `${id}-${i}`, role: 'option', 'aria-selected': 'false', onclick: () => add(t) }, h('span', {}, `#${t}`), rooms > 0 && h('span', { class: 'soft' }, `${num(rooms)} live`))));
+    if (!hits.length) list.append(h('li', { class: 'none', role: 'presentation' }, !text ? 'No tags to show yet.' : tagsInUse?.length ? `No live room uses #${text} now. Press Enter to add it anyway.` : `Press Enter to add #${text}.`));
+    list.hidden = false; active = -1;
+    list.scrollIntoView({ block: 'nearest' });     // the Theatre menu and a phone may have no room left below the field
+    input.setAttribute('aria-expanded', 'true'); input.removeAttribute('aria-activedescendant');
+  };
+  const draw = () => {
+    const full = S.tags.length >= TAGS_MAX;
+    picked.replaceChildren(...S.tags.map((t) => h('button', { type: 'button', class: 'chip', 'aria-label': `Remove tag ${t}`, onclick: () => change(S.tags.filter((x) => x !== t)) }, `#${t}`, icon('x', 16))),
+      ...(S.tags.length > 1 ? [button('Clear tags', null, 'line small', () => change([]))] : []));
+    picked.hidden = !S.tags.length;
+    input.disabled = full;
+    input.placeholder = full ? `${TAGS_MAX} tags is the most` : S.tags.length ? 'Add another tag' : 'Type a tag';
+  };
+  const change = (now) => { S.tags = now; filtersChanged(false); draw(); if (!touch.matches) (input.disabled ? [...picked.querySelectorAll('.chip')].pop() : input).focus(); };
+  const add = (t) => { input.value = ''; close(); change([...S.tags, t]); };
+  // Text that is only part of a tag waits for a choice, because the site finds nothing for it.
+  const whole = (text) => { const hits = tagMatches(text); return text && !S.tags.includes(text) && (!hits.length || hits.some(([t]) => t === text)); };
+  const input = h('input', { type: 'text', key: 'tag', role: 'combobox', 'aria-label': 'Tag', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': id,
+    maxlength: 41, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false',
+    oninput: open, onclick: () => { if (list.hidden) open(); },
+    onkeydown: (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (list.hidden) open();
+        mark(active < 0 && e.key === 'ArrowUp' ? -1 : active + (e.key === 'ArrowDown' ? 1 : -1));
+      } else if (e.key === 'Escape' && !list.hidden) {
+        e.preventDefault(); e.stopPropagation(); close();     // the first Escape closes only the list
+      } else if (e.key === 'Enter') {
+        e.preventDefault();       // after the last tag the focus moves to a button, which this key would press
+        const text = cleanTag(input.value);
+        if (active < 0 && S.tags.includes(text)) { input.value = ''; close(); return; }
+        const hit = active >= 0 ? list.children[active].firstChild.textContent.slice(1) : whole(text) ? text : text && tagMatches(text)[0]?.[0];
+        if (hit) add(hit);
+      }
+    },
+    onblur: () => {
+      const text = cleanTag(input.value), ready = whole(text);
+      if (ready) { input.value = ''; S.tags = [...S.tags, text]; }
+      // The press that took the focus away is still going on. Moving the form under it would lose the click.
+      setTimeout(() => { if (ready) { if (feed.tags !== S.tags) filtersChanged(false); draw(); } if (document.activeElement !== input) close(); }, 250);
+    } });
+  draw();
+  return h('div', { class: 'field', role: 'group', 'aria-label': 'Tags' }, h('span', {}, 'Tags'), picked, input, list,
+    h('span', { class: 'soft' }, `Pick up to ${TAGS_MAX}. Best matches come first.`));
+}
 function filterForm() {
-  const tag = h('input', { type: 'text', key: 'tag', placeholder: 'Type a tag', value: S.tag, maxlength: 40, autocapitalize: 'none', oninput: () => {
-    S.tag = tag.value.trim().replace(/^#/, '').replace(/[^\p{L}\p{N}_-]/gu, '').toLowerCase();
-    // The form stays in place while someone types in it, so no click or focus is lost.
-    clearTimeout(tagTyping); tagTyping = setTimeout(() => filtersChanged(false), 600); } });
   return [
     h('div', { class: 'split' }, h('h2', {}, 'Filters'), button('Clear all', null, 'line small', clearFilters, { key: 'clear' })),
     CATEGORIES.length > 1 && h('fieldset', {}, h('legend', {}, 'Category'), CATEGORIES.map(([v, t]) => tick(t, `g-${v}`, S.genders.includes(v), (on) => {
       S.genders = on ? [...S.genders, v] : S.genders.filter((x) => x !== v); filtersChanged(); }))),
     field('Region', select('Region', REGIONS, S.region, (v) => { S.region = v; filtersChanged(); }, { key: 'region' })),
     field('Watching now', select('Watching now', LEAST, S.least, (v) => { S.least = Number(v); filtersChanged(); }, { key: 'least' })),
-    field('Tag', tag),
     tick('New rooms only', 'fresh', S.fresh, (on) => { S.fresh = on; filtersChanged(); }),
+    tagField(),
   ];
 }
-let typing, tagTyping;
+let typing;
 function searchBox(label) {
   const input = h('input', { type: 'search', key: 'q', 'aria-label': 'Search streams', placeholder: label, value: S.q, maxlength: 80, autocapitalize: 'none', oninput: () => {
     S.q = input.value; clearTimeout(typing); typing = setTimeout(() => { save(); loadRooms(); }, 450); } });
@@ -363,6 +448,15 @@ function drawFilters(redrawForm = true) {
 
 /* A pasted room link searches for that room. */
 const query = () => (S.q.match(/chaturbate\.com\/(?:[a-z]{2}\/)?([a-z0-9_]+)/i)?.[1] || S.q).trim();
+/* What to ask the site for, in order. It lists only rooms that carry every tag asked for. So with several tags, ask
+   for all of them, then for each two, then for each one; the rooms of one stage are read before the next begins. */
+function tagStages(tags) {
+  const step = (...some) => ({ tag: some.join(','), next: 0 });
+  if (tags.length < 2) return [[step(...tags)]];
+  const pairs = tags.flatMap((a, i) => tags.slice(i + 1).map((b) => step(a, b)));
+  return [...(tags.length > 2 ? [[step(...tags)]] : []), pairs, tags.map((t) => step(t))];
+}
+const shared = (room) => S.tags.filter((t) => room.tags.includes(t));
 async function loadRooms(more = false) {
   request?.abort();
   const mine = request = new AbortController();
@@ -373,14 +467,21 @@ async function loadRooms(more = false) {
     const seen = new Set(feed.rooms.map((r) => r.name));
     const start = seen.size;
     // A viewer limit can empty most of a page, so read up to three pages for one press.
-    for (let page = 0; page < 3 && feed.next != null && feed.rooms.length < start + 12; page++) {
-      const p = new URLSearchParams({ q: query(), genders: S.genders.join(','), region: S.region, tag: S.tag, new: S.fresh, least: S.least, offset: feed.next });
-      const d = await api(`/api/rooms?${p}`, mine.signal);
-      for (const r of d.rooms) if (!seen.has(r.name)) { seen.add(r.name); feed.rooms.push(r); }
-      if (p.get('offset') === '0') feed.matched = d.matched;
-      feed.next = d.next; feed.total = d.total; feed.locked += d.locked;
+    const many = S.tags.length > 1;
+    if (many && !more) feed.matched = false;
+    for (let round = 0; round < 3 && feed.next != null && feed.rooms.length < start + (many ? 40 : 12); round++) {
+      const unread = (stage) => stage.filter((s) => s.next != null);
+      await Promise.all(unread(feed.stages.find((stage) => unread(stage).length)).map(async (step) => {
+        const p = new URLSearchParams({ q: query(), genders: S.genders.join(','), region: S.region, tag: step.tag, new: S.fresh, least: S.least, offset: step.next });
+        const d = await api(`/api/rooms?${p}`, mine.signal);
+        for (const r of d.rooms) if (!seen.has(r.name)) { seen.add(r.name); feed.rooms.push(r); }
+        if (!step.next) feed.matched = many ? feed.matched || d.matched : d.matched;
+        step.next = d.next; feed.total = many ? null : d.total; feed.locked += d.locked;
+      }));
+      feed.next = feed.stages.some((stage) => unread(stage).length) ? 1 : null;
     }
-    feed.grew = feed.rooms.length > start;
+    // With several tags, a page can hold only rooms from an earlier stage. The next page may still bring new ones.
+    feed.grew = feed.rooms.length > start || (many && !S.least && feed.next != null);
   } catch (e) {
     if (mine.signal.aborted) return;
     feed.error = e instanceof TypeError ? 'The Roomwall server did not answer. Check the connection and try again.' : e.message;
@@ -412,12 +513,17 @@ function addButton(room, short) {
   } });
   return b;
 }
+// With several tags chosen, the ones a room carries stand first and stand out.
+function cardTags(room) {
+  const mine = S.tags.length > 1 ? shared(room) : [], rest = room.tags.filter((t) => !mine.includes(t)).slice(0, Math.max(0, 3 - mine.length));
+  return [...mine.map((t) => h('b', {}, `#${t}`)), ...rest.map((t) => `#${t}`)].flatMap((t, i) => (i ? [' ', t] : [t]));
+}
 function card(room) {
   return h('article', { class: 'card' },
     h('button', { type: 'button', class: 'pic', 'aria-label': `Preview ${room.name}`, onclick: () => preview(room) }, picture(room), room.isNew && h('span', { class: 'flag' }, 'New')), faveButton(room),
     h('div', { class: 'card-body' },
       h('div', { class: 'split' }, h('h3', { title: room.name }, room.name), h('span', { class: 'soft nowrap' }, num(room.viewers), h('span', { class: 'wide' }, ' watching'))),
-      h('p', { class: 'soft tags' }, room.tags.slice(0, 3).map((t) => `#${t}`).join(' ') || '\u00a0'),
+      h('p', { class: 'soft tags' }, room.tags.length ? cardTags(room) : '\u00a0'),
       addButton(room)));
 }
 function found(room) {
@@ -427,20 +533,24 @@ function found(room) {
 }
 function drawFeed() {
   const order = ORDER[S.sort] || ORDER.watched;
-  // Theatre mode loads more while you scroll, and the preview while you step. New rooms then go to the end, so
-  // nothing you look at moves and the next room is always a new one.
-  const place = new Map(inBrowseTheatre() || shown ? feed.order.map((r, i) => [r.name, i]) : []);
+  // Theatre mode loads more while you scroll, the preview while you step, and several tags are read as several lists.
+  // New rooms then go to the end, so nothing you look at moves and the next room is always a new one.
+  const many = S.tags.length > 1;
+  const place = new Map(many || inBrowseTheatre() || shown ? feed.order.map((r, i) => [r.name, i]) : []);
   const spot = (r) => place.get(r.name) ?? place.size;
-  const rooms = [...feed.rooms].sort((a, b) => spot(a) - spot(b) || order(a, b));
+  const best = (a, b) => (many ? shared(b).length - shared(a).length : 0);
+  const rooms = [...feed.rooms].sort((a, b) => spot(a) - spot(b) || best(a, b) || order(a, b));
   feed.order = rooms;
   const count = feed.rooms.length;
+  const all = many && feed.rooms.filter((r) => shared(r).length === S.tags.length).length, them = S.tags.length === 2 ? 'both tags' : `all ${S.tags.length} tags`;
   const summary = feed.error ? feed.error
     : feed.loading && !count ? 'Seeing who’s on…'
       : !count ? 'No live stream matches. Remove a filter or change the search.'
         : [!feed.matched && `No live stream matches “${query()}”. Chaturbate suggests these instead.`,
-          feed.total == null ? `${num(count)} streams shown.` : `${num(count)} of ${num(Math.max(feed.total, count))} live streams shown.`,
+          many ? `${num(count)} streams shown, best match first. ${all ? `${num(all)} ${all === 1 ? 'has' : 'have'} ${them}.` : `No stream has ${them}.`}`
+            : feed.total == null ? `${num(count)} streams shown.` : `${num(count)} of ${num(Math.max(feed.total, count))} live streams shown.`,
           S.sort !== 'watched' && feed.next != null && 'Sorting covers the streams shown so far.',
-          feed.locked > 0 && `${feed.locked} left out because they need a password.`].filter(Boolean).join(' ');
+          feed.locked > 0 && (many ? 'Rooms that need a password are left out.' : `${feed.locked} left out because they need a password.`)].filter(Boolean).join(' ');
   const more = feed.error ? button('Try again', null, 'line', () => loadRooms(count > 0), { key: 'more' })
     : feed.next != null && count > 0 && button(feed.loading ? 'Loading…' : 'Show more', null, 'line', () => { if (!feed.loading) loadRooms(true); }, { key: 'more' });
   if (view === 'browse') {
@@ -451,6 +561,7 @@ function drawFeed() {
     if ([...box.children].every((c, i) => c === cards[i])) box.append(...cards.slice(box.children.length));   // keeps the focus
     else box.replaceChildren(...cards);
     rebuild($('more'), more);
+    fitCards();
   } else if (drawer.list) {
     drawer.summary.textContent = summary;
     drawer.list.replaceChildren(...rooms.map(found));
@@ -466,7 +577,7 @@ function setTheatre(on) {
   S.theatre = on; save();
   if ($('booth').matches(':popover-open')) $('booth').hidePopover();
   if (!on && document.fullscreenElement) document.exitFullscreen();
-  if (!on && view === 'browse') $('search').replaceChildren(searchBox('Room name, topic or tag'));
+  if (!on && view === 'browse') { $('search').replaceChildren(searchBox('Room name, topic or tag')); drawFilters(); }
   drawTheatre();
   if (view === 'browse') drawFeed(); else drawWall();
   scrollTo(0, 0);
@@ -481,7 +592,7 @@ function setTheatre(on) {
 function drawTheatre() {
   document.body.classList.toggle('theatre', S.theatre);
   document.body.dataset.size = S.size;
-  drawBooth(); wake(); fillTheatre();
+  fit(); drawBooth(); wake(); fillTheatre();
 }
 function drawBooth() {
   if (!S.theatre) return;
@@ -683,11 +794,12 @@ function drawWall() {
    only in a gap at the end of the last row, on an empty wall, or while a stream is being added. */
 const offerPlace = (inRows, cols) => { slot.hidden = S.wall.length > 0 && !adding() && inRows % cols === 0; };
 function fit() {
-  if (view !== 'wall') return;
+  if (view !== 'wall') return fitCards();
   const stage = $('stage'), css = (name, value) => stage.style.setProperty(name, value);
   stage.style.maxWidth = '';     // measure the free width, not the cap set last time
   const W = stage.clientWidth;
   if (S.theatre || !spotlit() || !S.wall.length) return fitRows(W, css);
+  snap(false);
   const H = innerHeight - stage.getBoundingClientRect().top - scrollY - 16;
   const under = S.wall.length - 1 + adding(), cols = smallCols(under, W);
   offerPlace(under, cols);
@@ -702,6 +814,40 @@ function fit() {
   css('--lead', `${lead}px`);
   css('--info', `${W - lead - GAP - 1}px`);   // fills the rest of the large stream's row
 }
+/* Theatre mode never shows part of a picture. When there are more rows than the window holds, the rows are made
+   to fill it exactly, and scrolling comes to rest on a row. One more row is squeezed in when that
+   narrows the pictures by no more than 15 percent or shows more picture. Otherwise the rows are spread out. */
+const snap = (on) => document.documentElement.classList.toggle('snap', on);
+/* On touch screens the style sheet does that. With a mouse it would pull every small turn of the wheel back to where
+   it began, so here the page glides on to the next whole row in the direction of the turn. */
+let lastTop = 0, down = true;
+function glide() {
+  if (touch.matches || !document.documentElement.classList.contains('snap')) return;
+  const box = $(view === 'wall' ? 'stage' : 'cards'), above = parseFloat(box.style.getPropertyValue('--band')) || 0;
+  const rows = [...box.querySelectorAll('.card, .tile:not(.lead)')].map((el) => el.getBoundingClientRect().top + scrollY - above);
+  const stops = [0, ...rows, document.documentElement.scrollHeight - innerHeight].sort((a, b) => a - b);
+  const to = down ? stops.find((y) => y >= scrollY - 2) : stops.findLast((y) => y <= scrollY + 2);
+  if (Math.abs(to - scrollY) > 2) scrollTo({ top: to, behavior: calm.matches ? 'auto' : 'smooth' });
+}
+function wholeRows(across) {
+  const gap = THEATRE_GAP;
+  // On a phone the window grows while the address bar is away. The number of rows stays the same through that.
+  const fits = (Math.min(innerHeight, document.documentElement.clientHeight) + gap) / (across * 9 / 16 + gap);
+  const full = Math.floor(fits), rows = fits < (full + 1) * 0.85 && fits * fits <= full * (full + 1) ? full : full + 1;
+  const row = (innerHeight - gap * (rows - 1)) / rows, cell = Math.min(across, Math.floor(row * 16 / 9));
+  return { row, cell, band: (row - cell * 9 / 16) / 2 };
+}
+function fitCards() {
+  const box = $('cards'), style = (columns, row, band) => { box.style.gridTemplateColumns = columns; box.style.setProperty('--row', row); box.style.setProperty('--band', band); };
+  style('', '', '');       // measure the columns the style sheet gives
+  const cols = getComputedStyle(box).gridTemplateColumns.split(' ').length, across = (box.clientWidth - THEATRE_GAP * (cols - 1)) / cols;
+  const long = S.theatre && Math.ceil(box.children.length / cols) * (across * 9 / 16 + THEATRE_GAP) - THEATRE_GAP > innerHeight;
+  if (long) {
+    const { row, cell, band } = wholeRows(across);
+    style(`repeat(${cols}, ${cell}px)`, `${row}px`, `${band}px`);
+  }
+  snap(long);
+}
 /* Rows of equal cells. In Theatre mode's Spotlight the large stream covers several of them, chosen so that
    the number of streams on the wall fills the rows with as few holes as possible. */
 const CELLS = [1, 1, 3, 3, 4, 5, 3, 4, 4, 5, 5];   // streams on the wall -> cells in a row, all but one under the large stream
@@ -713,23 +859,35 @@ function fitRows(W, css) {
   // choice, which would bring the bar back, without end.
   const free = W + innerWidth - document.documentElement.clientWidth;
   const height = (rows) => Math.floor(((H - gap * (rows - 1)) / rows - strip) * 16 / 9);   // the width at which this many rows are in the window
-  let cols = big ? (phone.matches ? 2 : few ? CELLS[n] : Math.max(5, Math.min(Math.ceil((n + 3) / 4), Math.floor(free / 200)))) : S.theatre && n === 1 && wallSize() === 'large' ? 1 : (IN_A_ROW[wallSize()] || 3) - (free < 760 ? 1 : 0);
+  const spanOf = (cols) => (!big ? 1 : phone.matches ? 2 : Math.max(1, cols - (few ? 1 : 2)));
+  const rowsOf = (cols, span = spanOf(cols)) => (big ? span + Math.max(0, Math.ceil((n - 1 - span * (cols - span)) / cols)) : Math.ceil(n / cols));
+  // A long Spotlight wall takes the number of columns that gives the largest small streams with all of them in view.
+  const widest = () => [5, 6, 7, 8, 9, 10, 11, 12].map((cols) => [Math.min(height(rowsOf(cols)), (free - gap * (cols - 1)) / cols), cols]).reduce((a, b) => (b[0] >= a[0] ? b : a))[1];
+  let cols = big ? (phone.matches ? 2 : few ? CELLS[n] : widest()) : S.theatre && n === 1 && wallSize() === 'large' ? 1 : (IN_A_ROW[wallSize()] || 3) - (free < 760 ? 1 : 0);
   // Small puts more in a row once the wall is too long for the window.
   if (!big && wallSize() === 'small') while (height(Math.ceil(n / cols)) < 240 && (free - gap * cols) / (cols + 1) >= 240) cols++;
   offerPlace(S.wall.length, cols);
-  const span = big ? (phone.matches ? 2 : Math.max(1, cols - (few ? 1 : 2))) : 1;
-  const rows = big ? span + Math.max(0, Math.ceil((n - 1 - span * (cols - span)) / cols)) : Math.ceil(n / cols);
+  const span = spanOf(cols), rows = rowsOf(cols);
   const across = Math.floor((W - gap * (cols - 1)) / cols);
   const whole = height(rows);
   // Medium and Large shrink to show the whole wall, but always stay clearly larger than the next smaller size.
-  const least = big ? (few ? 0 : 160) : wallSize() === 'small' ? 240 : (free - gap * cols) / (cols + 1) * 1.15;
-  let cell = across;
-  if (!phone.matches && whole < across && (whole >= least || least === 240)) cell = Math.max(whole, Math.min(least, across));
+  const least = big ? 0 : wallSize() === 'small' ? 240 : (free - gap * cols) / (cols + 1) * 1.15;
+  let cell = across, row = 0, band = 0;
+  if (whole < across && !phone.matches && whole >= least) cell = whole;
+  else if (whole < across && S.theatre) {
+    ({ row, cell, band } = wholeRows(across));
+    // The end of the wall would cut the large stream, so show it all.
+    if (big && rows * row - innerHeight < span * row) { cell = whole; row = band = 0; }
+  }
+  else if (whole < across && !phone.matches && least === 240) cell = Math.min(least, across);
+  css('--row', row ? `${row}px` : '');
+  css('--band', `${band}px`);
   const used = S.theatre ? Math.max(1, Math.min(cols, n)) : cols;
   css('--small', `${cell}px`);
   css('--cols', big ? cols : used);
   css('--span', span);
-  $('stage').style.maxWidth = phone.matches ? '' : `${cell * (big ? cols : used) + gap * ((big ? cols : used) - 1)}px`;
+  $('stage').style.maxWidth = phone.matches && cell === across ? '' : `${cell * (big ? cols : used) + gap * ((big ? cols : used) - 1)}px`;
+  snap(row > 0);
 }
 async function checkStates() {
   if (view === 'wall' && S.wall.length && !document.hidden) {
@@ -797,7 +955,8 @@ function route() {
 }
 addEventListener('hashchange', route);
 addEventListener('resize', () => { fit(); fillTheatre(); });
-addEventListener('scroll', fillTheatre, { passive: true });
+addEventListener('scroll', () => { down = scrollY >= lastTop; lastTop = scrollY; fillTheatre(); }, { passive: true });
+document.addEventListener('scrollend', glide);
 for (const type of ['pointermove', 'pointerover', 'pointerdown', 'keydown']) addEventListener(type, wake, { passive: true });
 document.addEventListener('fullscreenchange', fit);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkStates(); checkFaves(); refreshPictures(); } });
