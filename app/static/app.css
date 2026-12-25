@@ -36,7 +36,6 @@ button, a, select, .tick { cursor: pointer; }
 .btn.small { padding: 0 12px; font-size: 15px; }
 .btn.on { background: transparent; border-color: var(--pick); color: var(--pick); }
 .btn:disabled { opacity: .45; cursor: default; }
-.btn.dim { background: transparent; border-color: var(--line); color: var(--soft); cursor: not-allowed; }
 .btn.pick { background: var(--pick); border-color: var(--pick); color: var(--on-pick); }
 .btn.big { min-height: 52px; font-size: 18px; }
 .ib { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; }

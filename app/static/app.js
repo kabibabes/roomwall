@@ -9,8 +9,9 @@ const SIZES = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']];
 // The wall's sizes and how many streams each puts in a row. Spotlight is one large stream with the others small.
 const WALL_SIZES = [['spotlight', 'Spotlight'], ...SIZES], IN_A_ROW = { small: 4, medium: 3, large: 2 };
 const NO_FILTERS = { genders: [], region: '', least: 0, tag: '', fresh: false };
-const DEFAULTS = { q: '', ...NO_FILTERS, sort: 'watched', wall: [], wallSize: 'spotlight', places: 6, faves: [], theatre: false, size: 'medium' };
+const DEFAULTS = { q: '', ...NO_FILTERS, sort: 'watched', wall: [], wallSize: 'spotlight', faves: [], theatre: false, size: 'medium' };
 const FAVES_MAX = 45;   // five status requests a minute at most
+const MANY = 9;         // more videos than this can slow a phone or an old computer, so the page says so once
 const GAP = 10, THEATRE_GAP = 2, STRIP = 44, KEY = 'roomwall';
 
 const $ = (id) => document.getElementById(id);
@@ -114,6 +115,15 @@ async function api(path, signal) {
   if (!reply.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Roomwall did not answer. Try again in a minute.');
   return data;
 }
+/* The states of these rooms, asked nine at a time. A room without an answer is left out, so its last known
+   state stays; the next check is a minute away. */
+async function askStates(rooms) {
+  const got = [];
+  for (let i = 0; i < rooms.length; i += 9) {
+    try { got.push(...Object.entries(await api(`/api/status?names=${rooms.slice(i, i + 9).map((r) => r.name).join(',')}`))); } catch { /* see above */ }
+  }
+  return got;
+}
 /* Chaturbate's player saves one sound setting per web address and applies it to every stream it opens there.
    So the one stream with sound uses the main address, and the silent ones use the German address, which
    shows the same video and cannot change that setting. Without the autoplay permission they cannot start loud. */
@@ -121,6 +131,7 @@ function player(name, loud) {
   const q = new URLSearchParams({ bgcolor: 'black', embed_video_only: 1, disable_overlay: 1, mobileRedirect: 'never' });
   if (!loud) q.set('disable_sound', 1);
   return h('iframe', {
+    loading: 'lazy',     // on a long wall, a video starts when it comes near the window
     src: `${loud ? SITE : SILENT_SITE}/embed/${encodeURIComponent(name)}/?${q}`, title: `${name}, live video`,
     // Without the top-navigation and pop-up permissions, a click in the player cannot replace this page or open tabs.
     sandbox: 'allow-scripts allow-same-origin allow-presentation', scrolling: 'no', class: loud ? 'loud' : 'quiet', tabindex: loud ? null : -1,
@@ -152,7 +163,6 @@ const picture = (room, alt = '') => (room.img ? h('img', { class: 'thumb', src: 
 
 /* ---------- the wall's picks ---------- */
 const at = (name) => S.wall.findIndex((r) => r.name === name);
-const isFull = () => swapAt == null && S.wall.length >= S.places;
 
 function add(room) {
   if (swapAt != null) {
@@ -162,11 +172,14 @@ function add(room) {
     S.wall[swapAt] = room;
     swapAt = null;
     openDrawer(false);
-  } else if (isFull()) {
-    notice(`All ${S.places} places on the wall are filled. Take a stream off or choose more places.`);
-    return;
   } else S.wall.push(room);
   changed();
+  warnOnce();
+}
+function warnOnce() {
+  if (S.wall.length <= MANY || S.toldMany) return;
+  S.toldMany = true; save();
+  notice(`More than ${MANY} videos use a lot of data and battery. If they stutter, take some off.`, 12000);
 }
 function remove(name) {
   const i = at(name);
@@ -178,16 +191,14 @@ function remove(name) {
   changed();
 }
 function clearWall(e) {
-  const before = { wall: S.wall, places: S.places, sound, states: new Map(states) };
+  const before = { wall: S.wall, sound, states: new Map(states) };
   S.wall = []; sound = null; swapAt = null; states.clear();
   if (!$('drawer').hidden) drawDrawer();
   if ($('booth').matches(':popover-open')) $('booth').hidePopover();     // it can lie over the Undo button
   changed();
   notice(`${before.wall.length === 1 ? '1 stream' : `${before.wall.length} streams`} taken off the wall.`, 15000, button('Undo', null, 'small', () => {
-    // Streams added since then stay, as far as the places allow.
-    const all = [...before.wall, ...S.wall.filter((r) => !before.wall.some((o) => o.name === r.name))];
-    S.places = Math.max(S.places, before.places);
-    S.wall = all.slice(0, S.places);
+    // Streams added since then stay.
+    S.wall = [...before.wall, ...S.wall.filter((r) => !before.wall.some((o) => o.name === r.name))];
     swapAt = null;
     for (const [name, st] of before.states) if (!states.has(name)) states.set(name, st);
     if (view === 'wall' && !sound && at(before.sound) >= 0) sound = before.sound;
@@ -196,7 +207,6 @@ function clearWall(e) {
     changed();
     checkStates();
     focusKey('clear-wall');
-    if (all.length > S.places) notice(`Your streams are back. ${all.length - S.places} you added since then did not fit.`);
   }));
   if (!e.detail) $('notice').querySelector('.btn').focus();     // pressed with the keyboard, and the button is gone now
 }
@@ -205,12 +215,6 @@ const clearButton = (cls) => button('Clear wall', 'bin', cls, clearWall, { key: 
 function trade(i, j) {
   [S.wall[i], S.wall[j]] = [S.wall[j], S.wall[i]];
   if (swapAt === i) swapAt = j; else if (swapAt === j) swapAt = i;
-  changed();
-}
-function setPlaces(n) {
-  if (S.wall.length > n) {
-    notice(`${S.wall.length} streams are on the wall, so ${n} places is too few. Take ${S.wall.length - n} off first.`);
-  } else S.places = n;
   changed();
 }
 function setSound(name) {
@@ -230,16 +234,15 @@ function changed() {
 const spotlit = () => S.wallSize === 'spotlight';
 const wallSize = () => (phone.matches && S.wallSize === 'small' ? 'medium' : S.wallSize);   // a phone is too narrow for Small
 const sizeSwitch = () => segments('Video size', WALL_SIZES.filter(([v]) => !phone.matches || v !== 'small'), wallSize(), (v) => { S.wallSize = v; changed(); });
-const placesSelect = () => select('Places on the wall', [4, 6, 9].map((n) => [n, `${n} places`]), S.places, (v) => setPlaces(Number(v)), { key: 'places' });
 
 function drawPanel() {
-  const minis = Array.from({ length: S.places }, (_, i) => (S.wall[i] ? h('div', { class: 'mini' }, picture(S.wall[i])) : h('div', { class: 'mini hole' })));
+  const minis = Array.from({ length: Math.max(S.wall.length, 4) }, (_, i) => (S.wall[i] ? h('div', { class: 'mini' }, picture(S.wall[i])) : h('div', { class: 'mini hole' })));
   const map = spotlit()
-    ? h('div', { class: 'map', 'aria-hidden': 'true' }, h('div', { class: 'map-top' }, minis[0], h('div', { class: 'lines' }, h('i'), h('i'), h('i'), h('i'))), h('div', { class: 'map-row', style: `--n:${smallCols(S.places)}` }, minis.slice(1)))
+    ? h('div', { class: 'map', 'aria-hidden': 'true' }, h('div', { class: 'map-top' }, minis[0], h('div', { class: 'lines' }, h('i'), h('i'), h('i'), h('i'))), h('div', { class: 'map-row', style: `--n:${smallCols(minis.length - 1, 1200)}` }, minis.slice(1)))
     : h('div', { class: 'map', 'aria-hidden': 'true' }, h('div', { class: 'map-row', style: `--n:${IN_A_ROW[S.wallSize]}` }, minis));
   rebuild($('picked'),
-    h('div', { class: 'split' }, h('h2', {}, 'Your wall'), clearButton('line small')), h('p', { class: 'soft' }, `${S.wall.length} of ${S.places} places filled`),
-    sizeSwitch(), placesSelect(), map,
+    h('div', { class: 'split' }, h('h2', {}, 'Your wall'), clearButton('line small')),
+    sizeSwitch(), map,
     S.wall.length ? h('ol', { class: 'picks' }, S.wall.map((r, i) => h('li', {},
       h('div', { class: 'mini' }, picture(r)), h('span', { class: 'name' }, r.name),
       i ? iconButton('up', `Move ${r.name} up`, () => trade(i, i - 1), { key: `up-${r.name}` }) : spotlit() && h('span', { class: 'soft' }, 'Spotlight'),
@@ -273,12 +276,11 @@ function faveButton(room) {
   return b;
 }
 function wallFaves() {
-  const waiting = liveFaves().filter((r) => at(r.name) < 0), free = Math.max(0, S.places - S.wall.length);
+  const waiting = liveFaves().filter((r) => at(r.name) < 0);
   if (!waiting.length) return notice(liveFaves().length ? 'Every live favourite is already on the wall.' : 'None of your favourites is live right now.');
-  if (!free) return notice(`All ${S.places} places on the wall are filled. Take a stream off or choose more places.`);
-  S.wall.push(...waiting.slice(0, free));
+  S.wall.push(...waiting);
   changed();
-  if (waiting.length > free) notice(`${waiting.length - free} more live favourites did not fit. Choose more places to add them.`);
+  warnOnce();
 }
 function drawFaves() {
   $('faves').hidden = !S.faves.length;
@@ -298,12 +300,7 @@ function drawFaves() {
 }
 async function checkFaves() {
   if (view !== 'browse' || document.hidden) return;
-  for (let i = 0; i < S.faves.length; i += 9) {
-    try {
-      const got = await api(`/api/status?names=${S.faves.slice(i, i + 9).map((r) => r.name).join(',')}`);
-      for (const [name, now] of Object.entries(got)) if (isFave(name)) faveStates.set(name, now);
-    } catch { /* keep the last known state; the next check is a minute away */ }
-  }
+  for (const [name, now] of await askStates(S.faves)) if (isFave(name)) faveStates.set(name, now);
   drawFaves();
 }
 
@@ -395,13 +392,12 @@ async function loadRooms(more = false) {
 const ORDER = { watched: (a, b) => b.viewers - a.viewers, started: (a, b) => (b.started || 0) - (a.started || 0), name: (a, b) => a.name.localeCompare(b.name) };
 
 function syncAdd(b) {
-  const on = at(b.dataset.add) >= 0, full = !on && isFull(), short = 'short' in b.dataset;
-  b.className = `btn ${on ? 'on' : ''} ${full ? 'dim' : ''}`;
-  b.setAttribute('aria-disabled', String(full));
+  const on = at(b.dataset.add) >= 0, short = 'short' in b.dataset;
+  b.className = `btn ${on ? 'on' : ''}`;
   b.setAttribute('aria-pressed', String(on));
-  b.setAttribute('aria-label', on ? `Take ${b.dataset.add} off the wall` : full ? `Wall full, cannot add ${b.dataset.add}` : `Add ${b.dataset.add} to the wall`);
-  const face = `${on}|${full}`;
-  if (b.dataset.face !== face) b.replaceChildren(icon(on ? 'loved' : 'heart'), h('span', {}, on ? 'On wall' : full ? 'Wall full' : short ? 'Add' : 'Add to wall'));
+  b.setAttribute('aria-label', on ? `Take ${b.dataset.add} off the wall` : `Add ${b.dataset.add} to the wall`);
+  const face = String(on);
+  if (b.dataset.face !== face) b.replaceChildren(icon(on ? 'loved' : 'heart'), h('span', {}, on ? 'On wall' : short ? 'Add' : 'Add to wall'));
   b.dataset.face = face;
   b.closest('.card')?.classList.toggle('on', on);
   const row = b.closest('.found');
@@ -492,11 +488,11 @@ function drawBooth() {
   const sized = (control) => h('div', { class: 'field' }, h('span', { 'aria-hidden': 'true' }, control.getAttribute('aria-label')), control);
   rebuild($('booth'), h('h2', {}, 'Theatre mode'), ...(view === 'wall' ? [
     h('a', { class: 'btn pick', href: '#browse', 'data-key': 'browse' }, 'Browse rooms'),
-    sized(sizeSwitch()), field('Places', placesSelect()),
+    sized(sizeSwitch()),
     button('Add stream', 'plus', '', () => { $('booth').hidePopover(); pickFor(null); }, { key: 'add' }),
     muteButton(''), fullButton(), clearButton(''),
   ] : [
-    S.wall.length > 0 && h('a', { class: 'btn pick', href: '#wall', 'data-key': 'wall' }, `Open wall (${S.wall.length} of ${S.places})`),
+    S.wall.length > 0 && h('a', { class: 'btn pick', href: '#wall', 'data-key': 'wall' }, `Open wall (${S.wall.length})`),
     searchBox('Room name, topic or tag'),
     sized(segments('Picture size', SIZES, S.size, (v) => { S.size = v; save(); drawTheatre(); })),
     field('Sort by', sortSelect()), filterForm(),
@@ -593,7 +589,11 @@ $('preview').addEventListener('close', () => {
 });
 
 /* ---------- the wall ---------- */
-const smallCols = (places) => ({ 4: 3, 6: 5, 9: 4 })[places];
+// The streams under the large one: five in a row where there is room, and more streams in as few rows as fit.
+function smallCols(small, W) {
+  const most = phone.matches ? 2 : W < 760 ? 3 : W < 1000 ? 4 : W < 1460 ? 5 : Math.floor((W + GAP) / (230 + GAP));
+  return small <= 5 ? Math.min(5, most) : Math.max(Math.min(4, most), Math.ceil(small / Math.ceil(small / most)));
+}
 const STOPPED = { private: 'In a private show', group: 'In a group show', hidden: 'In a hidden show', away: 'Away from the camera', 'password protected': 'Now needs a password', missing: 'No room has this name' };
 
 const muteButton = (cls) => button('Mute all', 'off', cls, () => setSound(null), { key: 'mute', 'aria-label': 'Mute all', title: 'Mute all' });
@@ -601,7 +601,7 @@ const fullButton = (id) => button('Full screen', 'full', '', () => (id ? $(id) :
 function drawTools() {
   $('tools').hidden = view !== 'wall';
   if (view !== 'wall') return;
-  rebuild($('tools'), sizeSwitch(), placesSelect(), theatreButton('Theatre mode'), muteButton(''),
+  rebuild($('tools'), sizeSwitch(), theatreButton('Theatre mode'), muteButton(''),
     fullButton('wall-page'), clearButton(''),
     button('Add stream', 'plus', 'pick', () => pickFor(null), { key: 'add', 'aria-label': 'Add stream', title: 'Add stream' }));
 }
@@ -661,6 +661,7 @@ function drawInfo() {
     h('div', { class: 'info-actions' }, button('Swap for another stream', 'swap', '', () => pickFor(0), { key: 'swap' }),
       h('a', { class: 'btn line', key: 'page', href: `${SITE}/${encodeURIComponent(r.name)}/`, target: '_blank', rel: 'noreferrer' }, 'Open the room page')));
 }
+const adding = () => !$('drawer').hidden && swapAt == null;
 function drawWall() {
   const stage = $('stage'), names = new Set(S.wall.map((r) => r.name));
   stage.dataset.size = wallSize();
@@ -673,14 +674,14 @@ function drawWall() {
   });
   const showInfo = spotlit() && S.wall.length > 0 && !S.theatre;
   if (showInfo) { drawInfo(); if (!info.isConnected) stage.append(info); } else info.remove();
-  if (S.wall.length < S.places) {
-    slot.replaceChildren(icon('plus', 24), h('span', {}, !S.wall.length ? 'It’s quiet in here. Invite someone in' : !$('drawer').hidden && swapAt == null ? 'Next stream goes here' : 'Add stream'));
-    slot.classList.toggle('next', !$('drawer').hidden && swapAt == null);
-    if (!slot.isConnected) stage.append(slot);
-  } else slot.remove();
+  slot.replaceChildren(icon('plus', 24), h('span', {}, !S.wall.length ? 'It’s quiet in here. Invite someone in' : adding() ? 'Next stream goes here' : 'Add stream'));
+  slot.classList.toggle('next', adding());
+  if (!slot.isConnected) stage.append(slot);
   fit();
 }
-/* Size the videos so the whole wall fits the window where it can. */
+/* Size the videos so the whole wall fits the window where it can. The dashed place for one more stream shows
+   only in a gap at the end of the last row, on an empty wall, or while a stream is being added. */
+const offerPlace = (inRows, cols) => { slot.hidden = S.wall.length > 0 && !adding() && inRows % cols === 0; };
 function fit() {
   if (view !== 'wall') return;
   const stage = $('stage'), css = (name, value) => stage.style.setProperty(name, value);
@@ -688,11 +689,12 @@ function fit() {
   const W = stage.clientWidth;
   if (S.theatre || !spotlit() || !S.wall.length) return fitRows(W, css);
   const H = innerHeight - stage.getBoundingClientRect().top - scrollY - 16;
-  const cols = phone.matches ? 2 : Math.min(smallCols(S.places), W < 760 ? 3 : W < 1000 ? 4 : 5);
+  const under = S.wall.length - 1 + adding(), cols = smallCols(under, W);
+  offerPlace(under, cols);
   const small = Math.floor((W - GAP * (cols - 1)) / cols);
   let lead = W;
   if (!phone.matches) {
-    const rows = Math.ceil((S.places - 1) / cols);
+    const rows = Math.ceil(under / cols);
     const tall = H - rows * (small * 9 / 16 + STRIP + GAP) - STRIP;
     lead = Math.floor(Math.min(W * 0.7, Math.max(W * 0.5, tall * 16 / 9)));
   }
@@ -702,21 +704,25 @@ function fit() {
 }
 /* Rows of equal cells. In Theatre mode's Spotlight the large stream covers several of them, chosen so that
    the number of streams on the wall fills the rows with as few holes as possible. */
-const CELLS = [1, 1, 3, 3, 4, 5, 3, 4, 4, 5];   // streams on the wall -> cells in a row
+const CELLS = [1, 1, 3, 3, 4, 5, 3, 4, 4, 5, 5];   // streams on the wall -> cells in a row, all but one under the large stream
 function fitRows(W, css) {
-  const n = S.theatre ? S.wall.length : S.places, big = S.theatre && spotlit();
+  const n = S.theatre ? S.wall.length : Math.max(1, S.wall.length + adding()), big = S.theatre && spotlit(), few = n < CELLS.length;
   const gap = S.theatre ? THEATRE_GAP : GAP, strip = S.theatre ? 0 : STRIP;
   const H = innerHeight - (S.theatre ? 0 : $('stage').getBoundingClientRect().top + scrollY + 16);
   // Every choice below uses the width without a scroll bar. Otherwise a bar that comes and goes would change the
   // choice, which would bring the bar back, without end.
   const free = W + innerWidth - document.documentElement.clientWidth;
-  const cols = big ? (phone.matches ? 2 : CELLS[n]) : S.theatre && n === 1 && wallSize() === 'large' ? 1 : (IN_A_ROW[wallSize()] || 3) - (free < 760 ? 1 : 0);
-  const span = big ? (phone.matches ? 2 : Math.max(1, cols - 1)) : 1;
+  const height = (rows) => Math.floor(((H - gap * (rows - 1)) / rows - strip) * 16 / 9);   // the width at which this many rows are in the window
+  let cols = big ? (phone.matches ? 2 : few ? CELLS[n] : Math.max(5, Math.min(Math.ceil((n + 3) / 4), Math.floor(free / 200)))) : S.theatre && n === 1 && wallSize() === 'large' ? 1 : (IN_A_ROW[wallSize()] || 3) - (free < 760 ? 1 : 0);
+  // Small puts more in a row once the wall is too long for the window.
+  if (!big && wallSize() === 'small') while (height(Math.ceil(n / cols)) < 240 && (free - gap * cols) / (cols + 1) >= 240) cols++;
+  offerPlace(S.wall.length, cols);
+  const span = big ? (phone.matches ? 2 : Math.max(1, cols - (few ? 1 : 2))) : 1;
   const rows = big ? span + Math.max(0, Math.ceil((n - 1 - span * (cols - span)) / cols)) : Math.ceil(n / cols);
   const across = Math.floor((W - gap * (cols - 1)) / cols);
-  const whole = Math.floor(((H - gap * (rows - 1)) / rows - strip) * 16 / 9);   // the width at which every row is in the window
+  const whole = height(rows);
   // Medium and Large shrink to show the whole wall, but always stay clearly larger than the next smaller size.
-  const least = big ? 0 : wallSize() === 'small' ? 240 : (free - gap * cols) / (cols + 1) * 1.15;
+  const least = big ? (few ? 0 : 160) : wallSize() === 'small' ? 240 : (free - gap * cols) / (cols + 1) * 1.15;
   let cell = across;
   if (!phone.matches && whole < across && (whole >= least || least === 240)) cell = Math.max(whole, Math.min(least, across));
   const used = S.theatre ? Math.max(1, Math.min(cols, n)) : cols;
@@ -727,16 +733,13 @@ function fitRows(W, css) {
 }
 async function checkStates() {
   if (view === 'wall' && S.wall.length && !document.hidden) {
-    try {
-      const got = await api(`/api/status?names=${S.wall.map((r) => r.name).join(',')}`);
-      for (const [name, now] of Object.entries(got)) {
-        if (at(name) < 0) continue;   // taken off while the answer was on its way
-        const was = states.get(name);
-        now.since = was ? (was.status === now.status ? was.since : clock()) : '';
-        states.set(name, now);
-      }
-      drawWall();
-    } catch { /* keep showing what is playing; the next check is a minute away */ }
+    for (const [name, now] of await askStates(S.wall)) {
+      if (at(name) < 0) continue;   // taken off while the answer was on its way
+      const was = states.get(name);
+      now.since = was ? (was.status === now.status ? was.since : clock()) : '';
+      states.set(name, now);
+    }
+    drawWall();
   }
 }
 
@@ -744,7 +747,6 @@ async function checkStates() {
 const drawer = {};
 let openedFrom;
 function pickFor(index) {
-  if (index == null && S.wall.length >= S.places) return notice(`All ${S.places} places on the wall are filled. Swap or take off a stream, or choose more places.`);
   swapAt = index;
   openedFrom = document.activeElement?.dataset?.key;
   openDrawer(true);

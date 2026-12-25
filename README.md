@@ -1,6 +1,6 @@
 # Roomwall
 
-Browse live Chaturbate rooms, pick up to nine, and watch them together on one page.
+Browse live Chaturbate rooms, pick as many as you like, and watch them together on one page.
 
 ![The Browse page: search, filters, favourites and room cards beside a plan of the wall](docs/browse.jpg)
 
@@ -19,7 +19,7 @@ The rooms, numbers and pictures in these screenshots are invented. The server wa
 ## What it does
 
 - **Search and filter** live rooms by name, topic, tag, category, region, number of viewers and new rooms.
-- **Wall** of 4, 6 or 9 places, in four sizes: Spotlight is one large stream with small ones, and Small, Medium and Large put four, three or two equal streams in a row on a wide window. **Clear wall** empties it, and Undo brings the streams back.
+- **Wall** with as many streams as your connection can carry, in four sizes: Spotlight is one large stream with small ones, and Small, Medium and Large put four, three or two equal streams in a row on a wide window. Small puts more in a row on a long wall. **Clear wall** empties it, and Undo brings the streams back.
 - **One stream with sound at a time.** Press the speaker on another stream and the sound moves there.
 - **Favourites** with their live state, and one button that puts the live ones on the wall. The star on a room saves it as a favourite; the heart puts it on the wall.
 - **Theatre mode** on both pages: only the room pictures, or only the videos on the wall, across the whole window. Names and buttons show on the one you point at. A round button at the bottom right holds the settings, and pointing at it also shows Leave.
@@ -133,7 +133,7 @@ All visitors share the server's address, so the server limits itself:
 | Answers kept in memory | 150 lists and 1,000 room states |
 | After a failure, the same request is sent again after | 10 seconds |
 
-When Chaturbate stops answering, answers up to ten minutes old are still used. A search costs one to three requests to Chaturbate, and so does each "Show more" or further scroll in Theatre mode. Each minute, an open wall costs up to nine, and an open Browse page costs one for each favourite, 45 at most. Visitors who look at the same rooms share the answers.
+When Chaturbate stops answering, answers up to ten minutes old are still used. A search costs one to three requests to Chaturbate, and so does each "Show more" or further scroll in Theatre mode. Each minute, an open wall costs one for each stream, and an open Browse page costs one for each favourite, 45 at most. Visitors who look at the same rooms share the answers.
 
 ## How it works
 
