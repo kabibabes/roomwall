@@ -4,7 +4,7 @@ const RATE = 30, SETTLE = 1000, WATCH = 2500, START_LIMIT = 6000;
 const ADDRESS = 'https://kabibabes.github.io/roomwall/video-test/';
 const $ = (id) => document.getElementById(id);
 let wake = () => {};
-const wait = (ms) => new Promise((done) => { wake = done; setTimeout(done, ms); });      // halt() ends it early
+const wait = (ms) => new Promise((done) => { wake = done; setTimeout(done, stopped ? 0 : ms); });      // halt() ends it early
 const count = (n) => (n === MOST ? `${MOST} or more` : String(n)), videos = (n) => `${count(n)} video${n === 1 ? '' : 's'}`;
 let clip, stopped = '', score = 0, running = false;
 
