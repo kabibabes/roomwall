@@ -1,3 +1,5 @@
+import { NAME, makeSheet } from './sheet.js';
+
 // The server says which categories it lists (its CATEGORIES setting).
 const CATEGORIES = [['f', 'Female'], ['m', 'Male'], ['c', 'Couple'], ['t', 'Trans']]
   .filter(([v]) => document.documentElement.dataset.categories.split(',').includes(v));
@@ -56,6 +58,7 @@ const PATHS = {
   full: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>', swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   lead: '<rect x="3" y="4" width="18" height="10" rx="1"/><path d="M4 19h4M10 19h4M16 19h4"/>',
   rows: '<rect x="2" y="5" width="20" height="14" rx="1"/><path d="M2 12h20M8.7 5v14M15.3 5v14"/>',
+  hide: '<path d="M3 3l18 18M10 5.6a10 10 0 0 1 2-.2c5 0 8.5 4 9.5 6.6a12 12 0 0 1-2.6 3.8M6.3 7.2A12.6 12.6 0 0 0 2.5 12c1 2.6 4.5 6.6 9.5 6.6a9.9 9.9 0 0 0 4.4-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
 };
 function icon(name, size = 20) {
@@ -133,6 +136,7 @@ async function askStates(rooms) {
    So the one stream with sound uses the main address, and the silent ones use the German address, which
    shows the same video and cannot change that setting. Without the autoplay permission they cannot start loud. */
 function player(name, loud) {
+  if (covered) return '';     // it starts when the sheet goes away
   const q = new URLSearchParams({ bgcolor: 'black', embed_video_only: 1, disable_overlay: 1, mobileRedirect: 'never' });
   if (!loud) q.set('disable_sound', 1);
   return h('iframe', {
@@ -148,7 +152,7 @@ function player(name, loud) {
 const newest = new Map();        // picture address without its number -> the last address that loaded
 const plain = (url) => url.split('?')[0];
 function refreshPictures() {
-  if (document.hidden || $('preview').open) return;
+  if (document.hidden || covered || $('preview').open) return;
   const onScreen = [...document.querySelectorAll('img.thumb')].filter((el) => {
     const r = el.getBoundingClientRect();
     return r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && !el.closest('.away');
@@ -621,12 +625,12 @@ function drawBooth() {
     h('a', { class: 'btn pick', href: '#browse', 'data-key': 'browse' }, 'Browse rooms'),
     sized(sizeSwitch()),
     button('Add stream', 'plus', '', () => { $('booth').hidePopover(); pickFor(null); }, { key: 'add' }),
-    muteButton(''), fullButton(), clearButton(''),
+    muteButton(''), fullButton(), clearButton(''), hideButton(),
   ] : [
     S.wall.length > 0 && h('a', { class: 'btn pick', href: '#wall', 'data-key': 'wall' }, `Open wall (${S.wall.length})`),
     searchBox('Room name, topic or tag'),
     sized(segments('Picture size', SIZES, S.size, (v) => { S.size = v; save(); drawTheatre(); })),
-    field('Sort by', sortSelect()), filterForm(),
+    field('Sort by', sortSelect()), filterForm(), hideButton(),
   ]));
 }
 /* The corner button, and the names on the wall, show for a moment after the mouse, a finger or a key moves. */
@@ -738,11 +742,19 @@ function drawPreview() {
   if (box.open && !box.contains(document.activeElement)) focusClose();
 }
 const focusClose = () => $('preview').querySelector('[data-key=close]')?.focus({ focusVisible: false });
-/* A click on the video moves the keyboard focus into it. Bring it back, so the keys keep their meaning here. */
-addEventListener('blur', () => setTimeout(() => {
-  if (document.activeElement?.tagName !== 'IFRAME' || document.fullscreenElement?.tagName === 'IFRAME') return;
-  if ($('preview').open) focusClose(); else if (S.theatre) $('stage').focus({ preventScroll: true });
-}, 400));
+/* A click on a video moves the keyboard focus into it, and then no key reaches this page. Bring it back, so the keys keep
+   their meaning here. Not every browser reports that move, so this looks for it. On the normal wall the Tab key may go
+   into the video that has sound. */
+let inVideo = null, tabbed = false;
+addEventListener('pointermove', () => { tabbed = false; }, { passive: true });
+setInterval(() => {
+  const el = document.activeElement, before = inVideo;
+  inVideo = el?.tagName === 'IFRAME' ? el : null;
+  if (!inVideo || inVideo !== before) return;     // a moment for the click itself
+  if (!$('preview').open && !S.theatre && tabbed) return;
+  inVideo.blur();      // without this, Firefox sometimes ignores the next line
+  if ($('preview').open) focusClose(); else $('stage').focus({ preventScroll: true });
+}, 300);
 $('preview').addEventListener('close', () => {
   if ($('preview').open) return;      // the next one is open already, and this would empty it
   clearTimeout(starting);
@@ -993,6 +1005,49 @@ function drawDrawer() {
   if (feed.rooms.length || feed.loading) drawFeed(); else loadRooms();
 }
 
+/* ---------- hide everything: a dull sheet covers the page until the same key is pressed again ---------- */
+let covered = false, sheet, leftAt;
+const others = new BroadcastChannel(KEY);     // Roomwall in other tabs, which hides and returns together with this one
+const hideButton = () => button('Hide everything', 'hide', '', () => hide(true), { key: 'hide', title: 'Hide everything (the key left of 1)' });
+function hide(on) { cover(on); others.postMessage(on); }
+others.onmessage = (e) => cover(e.data);
+function cover(on) {
+  if (on === covered) return;
+  covered = on;
+  if (!on) return uncover();
+  leftAt = scrollY;
+  if (!sheet) {
+    sheet = makeSheet(() => hide(false));
+    sheet.addEventListener('close', () => { if (covered) sheet.showModal(); });     // a browser may close it without asking
+    document.body.append(sheet);
+  }
+  sheet.querySelector('footer p').textContent = S.toldSheet ? '' : `To go back, ${touch.matches ? 'tap' : 'press the key left of 1 again or'} the icon at the top left.`;
+  window.disguise(NAME);
+  sheet.showModal();
+  // This page cannot turn the sound off inside a player, so every player goes.
+  document.querySelectorAll('iframe').forEach((el) => el.remove());
+}
+function uncover() {
+  if (!S.toldSheet) { S.toldSheet = true; save(); }
+  window.disguise();
+  sheet.close();
+  tiles.forEach((t) => { t.mode = null; });
+  drawWall();
+  if ($('preview').open) drawPreview();
+  scrollTo(0, leftAt);
+}
+/* The key left of 1, whatever a keyboard prints on it. It works while you type too. */
+addEventListener('keydown', (e) => {
+  const ours = e.code === 'Backquote' && !e.ctrlKey && !e.altKey && !e.metaKey;
+  if (e.key === 'Tab') tabbed = true;
+  if (!ours && !covered) return;
+  e.stopImmediatePropagation();      // no other key reaches the page behind the sheet
+  const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (ours || move || e.key === 'Escape') e.preventDefault();
+  if (move) sheet.move(...move);
+  if (ours && !e.repeat) hide(!covered);
+}, true);
+
 /* ---------- start ---------- */
 function route() {
   const sent = takeSent();
@@ -1032,6 +1087,7 @@ for (const type of ['pointermove', 'pointerover', 'pointerdown', 'keydown']) add
 document.addEventListener('fullscreenchange', fit);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkStates(); checkFaves(); refreshPictures(); } });
 document.addEventListener('keydown', (e) => {
+  if (document.fullscreenElement?.tagName === 'IFRAME') return;     // one video fills the screen, and only the hide key works there
   const clearing = e.target.type === 'search' && e.target.value;   // the first Escape empties the search box
   if (e.key === 'Escape' && !$('preview').open && !$('booth').matches(':popover-open')) {
     if (!$('drawer').hidden) { if (!clearing) openDrawer(false); } else if (S.theatre) setTheatre(false);
@@ -1043,8 +1099,11 @@ document.addEventListener('keydown', (e) => {
 });
 new ResizeObserver(fit).observe($('stage'));
 $('corner').append(icon('sliders', 24));
+$('hide').append(icon('hide'));
+$('hide').addEventListener('click', () => hide(true));
 $('leave').addEventListener('click', () => setTheatre(false));
 phone.addEventListener('change', () => { drawTheatre(); changed(); });
 setInterval(() => { checkStates(); checkFaves(); }, 60000);
 setInterval(refreshPictures, 15000);
+if (document.documentElement.classList.contains('covered')) cover(true);     // refreshed behind the sheet
 route();
