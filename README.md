@@ -2,6 +2,8 @@
 
 **Watch as many live Chaturbate rooms as you like, all on one screen.**
 
+![Six rooms play on one wall. Someone knocks, one key turns the page into an office budget, and the same key brings the rooms back](docs/hide-key.gif)
+
 One room rarely holds you all night. Put everyone you like on one wall, give the best show the big spot, and let the rest play underneath. When another room heats up, one click brings it to the front.
 
 There is nothing to learn. Press the heart on a room and it is on your wall.
