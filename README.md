@@ -38,6 +38,7 @@ The rooms, numbers and pictures in these screenshots are invented. The server wa
 - **Heart and star.** The heart puts a room on the wall. The star saves it as a favourite.
 - **Clear wall** empties the wall, and Undo brings the streams back.
 - **Theatre mode** works on both pages. The round button at the bottom right holds the settings, and pointing at it also shows Leave.
+- **Two endpoints for your own scripts**, for example a phone alert when a favourite goes live. See [Use it from your own scripts](#use-it-from-your-own-scripts).
 - **Keyboard and reduced motion** are supported.
 - **Your choices** are saved separately for each web address you open Roomwall at. Roomwall has no database and sets no cookies of its own.
 
@@ -145,6 +146,67 @@ All visitors share the server's address, so the server limits itself:
 | After a failure, the same request is sent again after | 10 seconds |
 
 When Chaturbate stops answering, answers up to ten minutes old are still used. A search costs one to three requests to Chaturbate, and so does each "Show more" or further scroll in Theatre mode. Each minute, an open wall costs one for each stream, and an open Browse page costs one for each favourite, 45 at most. Visitors who look at the same rooms share the answers.
+
+## Use it from your own scripts
+
+The page gets its rooms from two addresses that answer in JSON, and your scripts can use them too. The [table below](#how-it-works) lists what they accept. Some ideas:
+
+- **Know when a favourite goes live.** The script below sends an alert to your phone.
+- **See who is on at a glance.** Dashboards that read JSON, such as Homepage or Home Assistant, can show a room's state or the number of live rooms.
+- **Learn when a favourite is usually on.** Save the room's state and viewers every ten minutes, and after a week you know when to look.
+- **Get a shortlist.** List the most watched rooms for a tag you like, or only the new ones.
+
+### Phone alert when a room goes live
+
+This uses [ntfy](https://ntfy.sh), a free app that shows a message sent to a topic you choose. Anyone who knows the topic's name can read it, so make the name long and random. The room names pass through the ntfy server.
+
+You need `curl` and `jq`. Save this as `live-alert.sh`:
+
+```sh
+#!/bin/sh
+ROOMWALL=http://localhost:8982
+ROOMS=first_room,second_room        # nine at most
+TOPIC=https://ntfy.sh/change-this-to-something-long-and-random
+SEEN="$HOME/.roomwall-seen"         # rooms you were already told about
+
+touch "$SEEN"
+curl -fsS "$ROOMWALL/api/status?names=$ROOMS" |
+jq -r 'to_entries[] | "\(.key) \(.value.status)"' |
+while read -r room state; do
+  case $state in
+    public)
+      grep -qxF "$room" "$SEEN" && continue
+      curl -fsS -d "$room is live" "$TOPIC" > /dev/null && echo "$room" >> "$SEEN" ;;
+    offline)
+      grep -vxF "$room" "$SEEN" > "$SEEN.new"
+      mv "$SEEN.new" "$SEEN" ;;
+  esac
+done
+```
+
+Run it every five minutes with a line in `crontab -e`:
+
+```
+*/5 * * * * sh /path/to/live-alert.sh
+```
+
+You get one alert each time a room comes online. A break for a private show does not send a second one.
+
+### The most watched rooms for a tag
+
+```sh
+curl -fsS "http://localhost:8982/api/rooms?tag=blonde&least=100" |
+  jq -r '.rooms | sort_by(-.viewers)[:10][] | "\(.viewers) \(.name)"'
+```
+
+Add `&new=true` for new rooms only.
+
+### Before you rely on it
+
+- A room's state is `public` when anyone can watch. Other states include `private`, `group`, `hidden`, `away`, `offline` and `missing`, which means no room has that name.
+- A room is left out of the answer when Chaturbate did not reply. Treat that as unknown, not as offline.
+- Each room you ask about costs one request to Chaturbate, and answers are kept for about a minute. Every five minutes is often enough.
+- If your Roomwall is behind a login, your script has to log in too.
 
 ## How it works
 
