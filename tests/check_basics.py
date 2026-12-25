@@ -1,4 +1,4 @@
-"""Offline checks: no Chaturbate request leaves the machine. See README.md for the command."""
+"""Offline checks: no Chaturbate request leaves the machine. See docs/technical.md for the command."""
 import asyncio
 import os
 import sys
