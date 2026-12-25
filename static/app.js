@@ -11,6 +11,7 @@ const NO_FILTERS = { genders: [], region: '', least: 0, tags: [], fresh: false }
 const DEFAULTS = { q: '', ...NO_FILTERS, sort: 'watched', wall: [], wallSize: 'spotlight', faves: [], theatre: false, size: 'medium' };
 const FAVES_MAX = 45;   // five status requests a minute at most
 const TAGS_MAX = 4;     // tags in one search, as on the server
+const SENT_MAX = 50;    // rooms taken from one address
 const MANY = 9;         // more videos than this can slow a phone or an old computer, so the page says so once
 const GAP = 10, THEATRE_GAP = 2, STRIP = 44, KEY = 'roomwall';
 
@@ -92,6 +93,7 @@ function rebuild(box, ...kids) {
 /* Focus the button with this key that is on screen, or the corner button in Theatre mode. */
 const focusKey = (key) => ([...document.querySelectorAll(`[data-key="${key}"]`)].find((b) => b.offsetParent && !b.disabled) || $('corner')).focus();
 const num = (n) => Number(n || 0).toLocaleString('en');
+const watching = (n) => (n == null ? '' : `${num(n)} watching`);      // unknown for a room that came by name only
 const clock = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
 function liveFor(started) {
   const min = Math.floor(Date.now() / 60000 - started / 60);
@@ -180,9 +182,28 @@ function add(room) {
   warnOnce();
 }
 function warnOnce() {
-  if (S.wall.length <= MANY || S.toldMany) return;
+  const text = manyText();
+  if (text) notice(text, 12000);
+}
+function manyText() {
+  if (S.wall.length <= MANY || S.toldMany) return '';
   S.toldMany = true; save();
-  notice(`More than ${MANY} videos use a lot of data and battery. If they stutter, take some off.`, 12000);
+  return `More than ${MANY} videos use a lot of data and battery. If they stutter, take some off.`;
+}
+/* The browser script in browser/ opens #add=name,name to put those rooms on the wall. Only the names are known then;
+   the wall asks for the rest. */
+function takeSent() {
+  const sent = new URLSearchParams(location.hash.slice(1)).get('add');
+  if (sent == null) return;
+  history.replaceState(null, '', '#wall');
+  const names = [...new Set(sent.toLowerCase().split(','))].filter((n) => /^[a-z0-9_]{1,60}$/.test(n));
+  const unseen = names.filter((n) => at(n) < 0), fresh = unseen.slice(0, SENT_MAX), left = unseen.length - fresh.length;
+  S.wall.push(...fresh.map((name) => ({ name, tags: [], img: `https://thumb.live.mmcdn.com/riw/${name}.jpg` })));
+  if (!names.length) return ['No room name came with that address.'];
+  if (!fresh.length) return [names.length === 1 ? `${names[0]} is already on your wall.` : 'Those rooms are already on your wall.'];
+  const text = [`${fresh.length === 1 ? fresh[0] : `${fresh.length} rooms`} added to your wall.`, left && `${left} more did not fit in one go.`, manyText()].filter(Boolean).join(' ');
+  // Any link can bring rooms, so they come off again with one press.
+  return [text, 15000, button('Undo', null, 'small', () => { fresh.filter((n) => at(n) >= 0).forEach(remove); $('notice').hidden = true; })];
 }
 function remove(name) {
   const i = at(name);
@@ -227,8 +248,8 @@ function setSound(name) {
   S.tipped = true; save();
   notice(`If ${name} stays silent, press the speaker at the bottom left of its video once. Chaturbate remembers that for the next streams.`, 14000);
 }
-function changed() {
-  save();
+function changed() { save(); draw(); }
+function draw() {
   $('count').textContent = S.wall.length;
   document.querySelectorAll('[data-add]').forEach(syncAdd);
   drawPanel(); drawTools(); drawFoot(); drawWall(); drawBooth();
@@ -672,7 +693,8 @@ function dropStep() {
 addEventListener('popstate', () => {
   const ours = goingBack;
   goingBack = false;
-  if (history.state === 'preview') return;
+  // The step of a preview that is closed already has nothing to show, so Back goes on to the one before.
+  if (history.state === 'preview') { if (!$('preview').open) history.back(); return; }
   history.scrollRestoration = 'auto';
   if (!$('preview').open) return;
   if (ours) history.pushState('preview', '');      // the next preview was opened before the step was gone
@@ -706,7 +728,7 @@ function drawPreview() {
       iconButton('right', 'Next room (right arrow key)', () => step(1), { key: 'after', class: 'ib after' })),
     h('div', { class: 'preview-body' },
       h('div', { class: 'split' }, h('h2', { id: 'preview-name', 'aria-live': 'polite' }, room.name), h('span', { class: 'gap' }), faveButton(room), iconButton('x', 'Close preview', () => box.close(), { autofocus: true, key: 'close' })),
-      h('p', { class: 'soft' }, [`${num(room.viewers)} watching`, liveFor(room.started), room.location].filter(Boolean).join(', ')),
+      h('p', { class: 'soft' }, [watching(room.viewers ?? (states.get(room.name) || faveStates.get(room.name))?.viewers), liveFor(room.started), room.location].filter(Boolean).join(', ')),
       room.subject && h('p', { class: 'subject' }, room.subject),
       h('p', { class: 'soft' }, 'The demo has no sound. In Roomwall you hear this room.'), addButton(room)));
   box.querySelectorAll('[data-add]').forEach(syncAdd);
@@ -779,7 +801,7 @@ function drawTile(t, room, i) {
   t.el.style.order = i ? i + 1 : 0;
   t.el.classList.toggle('lead', spotlit() && i === 0);
   t.el.classList.toggle('loud', loud && !stopped);
-  t.viewers.textContent = stopped ? '' : `${num(st?.viewers ?? room.viewers)} watching`;
+  t.viewers.textContent = stopped ? '' : watching(st?.viewers ?? room.viewers);
   t.sound.replaceChildren(icon(loud ? 'on' : 'off'));
   t.sound.hidden = stopped;
   t.sound.setAttribute('aria-label', loud ? `Sound is on for ${name}. Turn it off` : `Play sound from ${name}`);
@@ -799,7 +821,8 @@ const info = h('aside', { class: 'info' });
 const slot = h('button', { type: 'button', class: 'slot', onclick: () => pickFor(null) });
 function drawInfo() {
   const r = S.wall[0], st = states.get(r.name);
-  const facts = [['Watching now', num(st?.viewers ?? r.viewers)], ['Followers', num(r.followers)], ['Location', /\p{L}/u.test(r.location) ? r.location : 'Not given']];
+  const viewers = st?.viewers ?? r.viewers;
+  const facts = [viewers != null && ['Watching now', num(viewers)], r.followers != null && ['Followers', num(r.followers)], r.location != null && ['Location', /\p{L}/u.test(r.location) ? r.location : 'Not given']].filter(Boolean);
   info.setAttribute('aria-label', `About ${r.name}`);
   rebuild(info, h('div', {}, h('div', { class: 'split' }, h('h2', {}, r.name), faveButton(r)), h('p', { class: 'soft' }, st && st.status !== 'public' ? 'Not live' : liveFor(r.started))),
     h('p', { class: 'subject' }, st?.subject || r.subject), r.tags.length > 0 && h('ul', { class: 'taglist' }, r.tags.map((t) => h('li', {}, `#${t}`))),
@@ -972,6 +995,7 @@ function drawDrawer() {
 
 /* ---------- start ---------- */
 function route() {
+  const sent = takeSent();
   view = location.hash === '#wall' ? 'wall' : 'browse';
   if (view === 'browse') { sound = null; if (!$('drawer').hidden) openDrawer(false); }
   document.body.dataset.view = view;
@@ -987,8 +1011,20 @@ function route() {
   scrollTo(0, 0);
   checkStates();
   if (view === 'browse') { drawFaves(); checkFaves(); }
+  if (sent) notice(...sent);
 }
 addEventListener('hashchange', route);
+/* Roomwall is open in another tab too: take over its wall and favourites, so that neither tab undoes the other's. */
+addEventListener('storage', (e) => {
+  if (e.key !== KEY) return;
+  const { wall, faves } = load();
+  if (JSON.stringify([wall, faves]) === JSON.stringify([S.wall, S.faves])) return;
+  Object.assign(S, { wall, faves });
+  if (sound && at(sound) < 0) sound = null;
+  if (swapAt != null) openDrawer(false);
+  document.querySelectorAll('[data-fave]').forEach(syncFave);
+  draw(); drawFaves(); checkStates(); checkFaves();
+});
 addEventListener('resize', () => { fit(); fillTheatre(); });
 addEventListener('scroll', () => { down = scrollY >= lastTop; lastTop = scrollY; fillTheatre(); }, { passive: true });
 document.addEventListener('scrollend', glide);
