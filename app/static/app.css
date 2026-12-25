@@ -176,6 +176,7 @@ html:not(:has(.theatre)) { overflow-y: scroll; }
 /* Preview and notices */
 /* Narrow enough that the video and the text below it fit the window without a scroll bar. */
 #preview { width: max(min(960px, 100vw - 32px, (100dvh - 300px) * 16 / 9), min(300px, 100vw - 32px)); max-width: none; padding: 0; border: 0; border-radius: 8px; background: var(--panel); color: var(--text); overflow: hidden auto; }
+@media (hover: none) { html:has(#preview[open]) { overflow: hidden; } }     /* a swipe on the preview must not move the list behind it */
 #preview .subject { -webkit-line-clamp: 2; }
 .preview-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; }
 .notice { position: fixed; left: 50%; bottom: 24px; z-index: 20; translate: -50% 0; width: max-content; max-width: min(560px, 100vw - 32px); padding: 14px 18px; font-weight: 600; pointer-events: none; }
@@ -389,6 +390,7 @@ body:has(#drawer:not([hidden])) .corner { display: none; }     /* it would lie o
   [data-view=wall]:not(.awake) .round { visibility: visible; opacity: .5; }     /* a video with sound keeps every tap for itself, so this button stays in sight */
 }
 .booth { inset: auto 20px 88px auto; width: min(340px, 100vw - 32px); max-height: calc(100dvh - 108px); margin: 0; padding: 16px; border-radius: 20px; background: var(--panel); color: var(--text); overflow-y: auto; box-shadow: 0 8px 40px rgb(0 0 0 / .7); }
+body:has(.booth:popover-open) .tile iframe { pointer-events: none; }     /* a press on a video closes the menu too */
 .booth:popover-open { display: flex; flex-direction: column; gap: 14px; }
 .booth > * { flex: none; }
 .booth h2 { font: 400 30px/1.2 Neon, Barlow, cursive; color: #ffb3d0; }

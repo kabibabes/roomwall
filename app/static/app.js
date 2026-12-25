@@ -644,7 +644,41 @@ function preview(room, list = inFeed) {
   shown = { room, list, stepped: false };
   drawPreview();
   $('preview').showModal();
+  if (history.state !== 'preview') {
+    history.scrollRestoration = 'manual';      // closing must not move the list
+    history.pushState('preview', '');
+  }
 }
+/* A press beside the preview or the Theatre menu only closes it. What lies under the finger does not react. */
+let beside = null;
+addEventListener('pointerdown', (e) => {
+  const r = $('preview').getBoundingClientRect(), out = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  beside = $('preview').open ? (e.target === $('preview') && out ? $('preview') : null)
+    : $('booth').matches(':popover-open') && !e.target.closest?.('#booth, #corner, #leave, #notice') ? $('booth') : null;
+}, true);
+addEventListener('click', (e) => {
+  if (!beside || !e.detail) return;      // no detail: a key pressed the button
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (beside === $('preview')) beside.close(); else if (beside.matches(':popover-open')) beside.hidePopover();
+  beside = null;
+}, true);
+/* A phone's Back closes the preview and stays on the page. While it is open there is one more step in the history to
+   go back from, and closing it any other way takes that step out again. */
+let goingBack = false;
+function dropStep() {
+  if (history.state !== 'preview') return;
+  goingBack = true; setTimeout(() => { goingBack = false; }, 1000);
+  history.back();
+}
+addEventListener('popstate', () => {
+  const ours = goingBack;
+  goingBack = false;
+  if (history.state === 'preview') return;
+  history.scrollRestoration = 'auto';
+  if (!$('preview').open) return;
+  if (ours) history.pushState('preview', '');      // the next preview was opened before the step was gone
+  else $('preview').close();
+});
 function neighbour(by) {
   const rooms = shown.list(), i = rooms.findIndex((r) => r.name === shown.room.name);
   return i < 0 ? undefined : rooms[i + by];
@@ -689,9 +723,11 @@ addEventListener('blur', () => setTimeout(() => {
   if ($('preview').open) focusClose(); else if (S.theatre) $('stage').focus({ preventScroll: true });
 }, 400));
 $('preview').addEventListener('close', () => {
+  if ($('preview').open) return;      // the next one is open already, and this would empty it
   clearTimeout(starting);
   document.body.append($('notice'));
   $('preview').replaceChildren();
+  dropStep();
   // After stepping, the list continues at the room seen last.
   if (shown?.stepped && shown.list === inFeed) feed.cards.get(shown.room.name)?.querySelector('.pic').focus();
   shown = null;
