@@ -20,6 +20,7 @@ There is nothing to learn. Press the heart on a room and it is on your wall.
 - **Look before you add.** Open a preview with sound, then flick from room to room with the left and right arrow keys until someone stops you.
 - **Hear only the one you want.** Sound comes from one room at a time. Press the speaker on another and the sound moves there.
 - **Favourites ready when you are.** Star the ones you like. Roomwall shows who is live, and one button puts them all on your wall.
+- **Pick while you browse Chaturbate.** An optional [browser script](#pick-rooms-on-chaturbate-itself) puts a heart on every room there. Collect as you go, then play them all together with one press.
 - **Nothing in the way.** Theatre mode leaves only the videos, each one whole and as big as your screen allows. Names and buttons show on the one you point at.
 - **No dead screens.** When a room goes private or offline, its place says so and offers you a swap.
 - **Fits the screen within reach.** Phone, tablet or desktop.
@@ -56,6 +57,16 @@ To stop Roomwall, run `docker compose down` in the same folder.
 - **Theatre mode.** The round button at the bottom right holds the settings. Point at it to see Leave as well.
 - **Clear wall** empties the wall, and Undo brings the streams back.
 - **Each browser** keeps its own wall and favourites.
+
+## Pick rooms on Chaturbate itself
+
+If you already know your way around Chaturbate, keep browsing there and send rooms to your wall. This works in a browser on a computer.
+
+1. Add [Violentmonkey](https://violentmonkey.github.io/get-it/) or [Tampermonkey](https://www.tampermonkey.net/) to your browser. It runs small scripts on the sites you choose. In Chrome, also open the extension's details and switch on **Allow User Scripts**.
+2. Open the [Roomwall script](https://github.com/kabibabes/roomwall/raw/main/browser/roomwall.user.js) and press **Install**.
+3. On Chaturbate, press the heart on each room you like, then **Play 3 rooms on my wall** at the bottom. The first time, the script asks for the address of your Roomwall page.
+
+The script contacts no server. Your picks and the address stay in your browser.
 
 ## If something is not right
 

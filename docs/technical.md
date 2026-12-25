@@ -179,6 +179,9 @@ browser ──── videos and thumbnails ────────────�
 
 - `app/main.py` is a small [FastAPI](https://fastapi.tiangolo.com/) server. It exists because browsers may not read Chaturbate's room list from another website.
 - `app/static/` is the page: plain JavaScript, CSS and HTML, with no framework and no build step. It supports keyboard use and reduced motion.
+- `browser/roomwall.user.js` is the optional script for Violentmonkey and Tampermonkey. It finds rooms on Chaturbate by the `data-room` name on their links. To change your Roomwall address later, choose **Set my Roomwall address** in the script manager's menu.
+
+Any link can put rooms on a wall: open the page with `#add=` and up to 50 room names, such as `http://localhost:8982/#add=first_room,second_room`. The part after `#` stays in the browser, so no server sees it.
 
 | Address | Answer |
 | --- | --- |
