@@ -5,6 +5,7 @@ WORKDIR /app
 COPY app/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app/ .
+COPY LICENSE licenses/ /licenses/
 USER 1000:1000
 EXPOSE 8982
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
