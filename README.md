@@ -37,18 +37,16 @@ The rooms in these pictures are invented.
 ## Get it running
 
 1. Install [Docker](https://docs.docker.com/get-docker/).
-2. On this page, press **Code**, then **Download ZIP**, and unzip the file.
-3. Open a terminal in the unzipped folder and run:
+2. Open a terminal and run this one line:
 
    ```sh
-   cp .env.example .env
-   docker compose up -d --build
+   docker run -d --name roomwall --restart unless-stopped -p 127.0.0.1:8982:8982 -e PROXY_URL=direct ghcr.io/kabibabes/roomwall
    ```
+3. Open http://localhost:8982.
 
-   In the Windows Command Prompt, write `copy` in place of `cp`.
-4. Open http://localhost:8982.
+`docker stop roomwall` stops it, and `docker start roomwall` brings it back.
 
-To stop Roomwall, run `docker compose down` in the same folder.
+To use a VPN, choose the categories or open it on your phone, [set it up with Docker Compose](docs/technical.md#setting-it-up-with-docker-compose) instead.
 
 ## Getting around
 

@@ -2,6 +2,7 @@
 
 For set-up beyond the basics, scripts and development. To install Roomwall, start with the [README](../README.md#get-it-running).
 
+- [Setting it up with Docker Compose](#setting-it-up-with-docker-compose)
 - [Settings](#settings)
 - [Using a VPN or proxy](#using-a-vpn-or-proxy)
 - [Opening it on your phone and other devices](#opening-it-on-your-phone-and-other-devices)
@@ -12,6 +13,24 @@ For set-up beyond the basics, scripts and development. To install Roomwall, star
 - [Updating](#updating)
 - [Development](#development)
 - [Licences](#licences)
+
+## Setting it up with Docker Compose
+
+This way keeps your settings in a file, and everything below on this page uses it.
+
+1. On the [project page](https://github.com/kabibabes/roomwall), press **Code**, then **Download ZIP**, and unzip the file.
+2. If you started Roomwall with the one line from the README, run `docker rm -f roomwall` first. Your wall and favourites stay, because your browser keeps them.
+3. Open a terminal in the unzipped folder and run:
+
+   ```sh
+   cp .env.example .env
+   docker compose up -d --build
+   ```
+
+   In the Windows Command Prompt, write `copy` in place of `cp`.
+4. Open http://localhost:8982.
+
+`docker compose down` in the same folder stops it.
 
 ## Settings
 
@@ -225,15 +244,22 @@ Silent streams and black videos are covered in the [README](../README.md#if-some
 
 | What you see | What to do |
 | --- | --- |
-| "Chaturbate did not answer" | Read `docker compose logs roomwall`. `HTTP 403` means that Chaturbate refuses the server's address: try another country or proxy. `ConnectError` or `no answer in 20 s` means that the server cannot get through: check your internet connection, proxy or VPN. |
+| "Chaturbate did not answer" | Read `docker logs roomwall`. `HTTP 403` means that Chaturbate refuses the server's address: try another country or proxy. `ConnectError` or `no answer in 20 s` means that the server cannot get through: check your internet connection, proxy or VPN. |
 | `Invalid host header` | Add the name in your address bar to `TRUSTED_HOSTS`. |
 | "Roomwall has too many visitors" | The server's [limits](#putting-it-on-the-internet) are used up. Wait a minute, and limit requests per visitor in your reverse proxy. |
 | The VPN container never becomes healthy | Get the server list again with the `update` command above, then read `docker compose logs vpn`. |
-| The container restarts again and again | Read `docker compose logs roomwall`. A `PROXY_URL` without `http://` or an unknown letter in `CATEGORIES` stops the start, and the log says which. |
+| The container restarts again and again | Read `docker logs roomwall`. A `PROXY_URL` without `http://` or an unknown letter in `CATEGORIES` stops the start, and the log says which. |
 
 ## Updating
 
-Get the new files, keep your `.env`, and run `docker compose up -d --build` again.
+If you started Roomwall with the one line from the README, run these and then that line again:
+
+```sh
+docker pull ghcr.io/kabibabes/roomwall
+docker rm -f roomwall
+```
+
+With Docker Compose, get the new files, keep your `.env`, and run `docker compose up -d --build` again.
 
 ## Development
 
@@ -244,7 +270,7 @@ docker compose build
 docker compose run --rm --no-deps -T -v ./tests:/tests:ro roomwall python /tests/check_basics.py
 ```
 
-They print `ok` when everything passes. Exact versions of every library are in `app/requirements.txt`; the ones chosen by hand are in `app/requirements.in`.
+They print `ok` when everything passes. For each release, `.github/workflows/image.yml` tries the image and publishes it as `ghcr.io/kabibabes/roomwall`, for Intel, AMD and 64-bit ARM computers such as a Raspberry Pi. Exact versions of every library are in `app/requirements.txt`; the ones chosen by hand are in `app/requirements.in`.
 
 `design/logo.html` draws the picture in `app/static/logo.jpg`. Open it in a browser to change it. The pictures in the README show invented rooms, with two categories listed.
 
