@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" data-categories="f,c">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3D0619">
+<title>Roomwall demo: watch many Chaturbate rooms at once</title>
+<meta name="description" content="Free self-hosted page that plays many live Chaturbate rooms on one screen. Try the demo with invented rooms, safe for work.">
+<link rel="canonical" href="https://kabibabes.github.io/roomwall/">
+<meta property="og:title" content="Roomwall demo: watch many Chaturbate rooms at once">
+<meta property="og:description" content="Free self-hosted page that plays many live Chaturbate rooms on one screen. Try the demo with invented rooms, safe for work.">
+<meta property="og:image" content="https://kabibabes.github.io/roomwall/browse.jpg">
+<meta property="og:url" content="https://kabibabes.github.io/roomwall/">
+<link rel="icon" href="static/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="static/app.css">
+<link rel="stylesheet" href="demo.css">
+<script defer src="art.js"></script>
+<script defer src="demo.js"></script>
+<script type="module" src="static/app.js"></script>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#browse">Roomwall</a>
+  <nav aria-label="Pages">
+    <a href="#browse">Browse</a>
+    <a href="#wall">Wall <span class="count" id="count">0</span></a>
+  </nav>
+  <div class="tools" id="tools" hidden></div>
+</header>
+
+<main id="browse-page" class="browse">
+  <aside class="rail" id="rail" aria-label="Filters"></aside>
+  <section class="results">
+    <div class="demo-note">
+      <p><strong>Try Roomwall.</strong> The rooms here are invented and the videos are only moving colours. Press a heart, open your wall, pick a few tags.</p>
+      <a class="btn pick" href="https://github.com/kabibabes/roomwall">Get it free on GitHub</a>
+    </div>
+    <div class="marquee"><h1>Who’s on tonight?</h1><img src="static/signs.svg" alt="" width="546" height="122"></div>
+    <section class="faves" id="faves" aria-label="Your favourites" hidden></section>
+    <div class="search" id="search"></div>
+    <div class="phone-row" id="phone-row"></div>
+    <div class="row" id="chips"></div>
+    <p class="soft" id="summary" role="status"></p>
+    <div class="cards" id="cards"></div>
+    <div class="more" id="more"></div>
+    <section class="demo-about">
+      <h2>Watch many Chaturbate rooms at once</h2>
+      <p>Roomwall is a free page you run yourself. It puts as many live Chaturbate rooms as you like on one screen, with the best show in the big spot and the rest playing underneath.</p>
+      <ul>
+        <li>Pick up to four tags at once. Rooms with all of them come first.</li>
+        <li>Open a preview with sound, then flick from room to room with the arrow keys.</li>
+        <li>Sound comes from one room at a time, and one press moves it to another.</li>
+        <li>Star your favourites to see who is live, and put them all on your wall with one button.</li>
+        <li>Theatre mode leaves only the videos.</li>
+      </ul>
+      <p>It runs in Docker on your computer or server, with no account and no tracking.</p>
+      <a class="btn pick" href="https://github.com/kabibabes/roomwall">Get Roomwall on GitHub</a>
+      <p class="soft">The real Roomwall is for adults only. It is an independent project with no link to Chaturbate.</p>
+    </section>
+  </section>
+  <aside class="picked" id="picked" aria-label="Your wall"></aside>
+</main>
+
+<main id="wall-page" class="wall" hidden>
+  <h1 class="sr">Your wall</h1>
+  <div class="stage" id="stage" tabindex="-1"></div>
+  <aside class="drawer" id="drawer" aria-label="Add a stream" hidden></aside>
+</main>
+
+<div class="corner">
+  <button type="button" class="round" id="corner" popovertarget="booth" aria-label="Theatre mode settings" title="Settings"></button>
+  <button type="button" class="btn leave" id="leave" aria-label="Leave Theatre mode">Leave</button>
+</div>
+<div class="booth" id="booth" popover aria-label="Theatre mode settings"></div>
+
+<div class="foot" id="foot"></div>
+<dialog id="preview" aria-labelledby="preview-name"></dialog>
+<div class="notice" id="notice" role="alert" hidden></div>
+<noscript>The demo needs JavaScript.</noscript>
+</body>
+</html>
