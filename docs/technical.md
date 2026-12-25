@@ -245,6 +245,8 @@ They print `ok` when everything passes. Exact versions of every library are in `
 
 `design/logo.html` draws the picture in `app/static/logo.jpg`. Open it in a browser to change it. The pictures in the README show invented rooms, with two categories listed.
 
+`demo/` holds the [demo](https://kabibabes.github.io/roomwall/). `python3 demo/build.py <new folder>` makes it from the real page as plain files, with rooms invented in the browser. GitHub Pages serves those files from the `gh-pages` branch, so build and commit them there again after a change to the page.
+
 Ideas for later are in [TODO.md](../TODO.md).
 
 If you find a security problem, open an issue that says so without the details, and ask for a private way to send them.

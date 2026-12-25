@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Invented room</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+#scene { position: absolute; inset: -12%; animation: sway 14s ease-in-out infinite alternate; }
+#scene svg { width: 100%; height: 100%; display: block; }
+circle { transform-box: fill-box; transform-origin: center; animation: float 7s ease-in-out infinite alternate; }
+circle + circle { animation-duration: 5s; animation-direction: alternate-reverse; }
+@keyframes sway { from { transform: translate(-4%, -3%) scale(1); } to { transform: translate(4%, 3%) scale(1.12); } }
+@keyframes float { from { transform: translate(-26%, 12%) scale(.9); } to { transform: translate(30%, -14%) scale(1.15); } }
+#sound { position: absolute; left: 12px; bottom: 12px; height: 26px; display: flex; align-items: flex-end; gap: 4px; }
+#sound i { width: 5px; height: 100%; border-radius: 3px; background: #ffc24b; transform-origin: bottom; animation: beat .7s ease-in-out infinite alternate; }
+#sound i:nth-child(2) { animation-duration: .5s; }
+#sound i:nth-child(3) { animation-duration: .85s; }
+#sound i:nth-child(4) { animation-duration: .6s; }
+@keyframes beat { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { #scene, circle, #sound i { animation: none; } }
+</style>
+<div id="scene"></div>
+<div id="sound" role="img" aria-label="This room has the sound" hidden><i></i><i></i><i></i><i></i></div>
+<script src="art.js"></script>
+<script>
+const p = new URLSearchParams(location.search);
+document.getElementById('scene').innerHTML = roomArt(p.get('room') || '').svg;
+document.getElementById('sound').hidden = p.get('loud') !== '1';
+if (p.get('loud') !== '1') document.getElementById('sound').style.display = 'none';
+</script>
+</html>

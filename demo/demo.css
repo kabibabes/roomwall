@@ -1,0 +1,9 @@
+/* Only in the demo: the line at the top of Browse, and the words below the rooms. */
+.demo-note { padding: 14px 18px; display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; border: 1px solid var(--pick); border-radius: 20px; background: var(--panel); }
+.demo-note p { margin: 0; flex: 1 1 340px; }
+.demo-about { margin-top: 24px; padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); }
+.demo-about h2 { margin: 0 0 12px; font: 400 32px/1.2 Neon, Barlow, cursive; color: #ffb3d0; }
+.demo-about p { max-width: 68ch; margin: 0 0 14px; }
+.demo-about ul { max-width: 68ch; margin: 0 0 18px; padding-left: 20px; display: grid; gap: 8px; list-style: disc; }
+.demo-about .soft { margin: 14px 0 0; }
+.theatre :is(.demo-note, .demo-about) { display: none; }
