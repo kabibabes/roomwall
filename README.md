@@ -8,6 +8,8 @@ There is nothing to learn. Press the heart on a room and it is on your wall.
 
 **[Try the demo](https://kabibabes.github.io/roomwall/)** in your browser. Its rooms are invented and its videos are only moving colours, so it is safe to open anywhere.
 
+**[Test your computer](https://kabibabes.github.io/roomwall/video-test/)** to see how many live videos it can play at once. The test takes about a minute, and there is nothing to install.
+
 ![The Wall page: one large stream with five smaller ones below it](docs/wall.jpg)
 
 > **Adults only.** Roomwall shows live adult streams from another website. It is an independent project with no link to Chaturbate. Use it only where that is legal, and follow Chaturbate's terms.
