@@ -22,7 +22,7 @@ There is nothing to learn. Press the heart on a room and it is on your wall.
 - **Ask for everything you like at once.** Pick up to four tags, such as blonde and feet. Rooms with all of them come first, then the ones that come close. Suggestions appear as you type, with how many rooms are live for each.
 - **Find your type fast.** Filter by category, region, viewers or new rooms, or search a name or topic. The pictures refresh every 15 seconds, so you see who is worth a click.
 - **Look before you add.** Open a preview with sound, then flick from room to room with the left and right arrow keys until someone stops you.
-- **Hear the ones you want.** Each video has its own speaker button, so sound can come from one room or several. Mute all turns every one off.
+- **Hear the ones you want.** Each video has its own speaker button, so sound can come from one room or several. One button turns every sound off, or all of them on.
 - **Favourites ready when you are.** Star the ones you like. Roomwall shows who is live, and one button puts them all on your wall.
 - **Pick while you browse Chaturbate.** An optional [browser script](#pick-rooms-on-chaturbate-itself) puts a heart on every room there. Collect as you go, then play them all together with one press.
 - **Nothing in the way.** Theatre mode leaves only the videos, each one whole and as big as your screen allows. Names and buttons show on the one you point at.

@@ -248,9 +248,16 @@ function trade(i, j) {
   changed();
 }
 /* Each stream's sound goes on or off by itself, so several can be heard at once. No name turns every sound off. */
+const drawSound = () => { drawTools(); drawFoot(); drawBooth(); drawWall(); };   // every place that shows a speaker
+/* One button for the whole wall: with any sound on it turns every sound off, and with none on it turns every live stream's sound on. */
+function soundAll() {
+  if (sound.size) return setSound(null);
+  S.wall.forEach((r) => { const st = states.get(r.name); if (!st || st.status === 'public') sound.add(r.name); });
+  drawSound();
+}
 function setSound(name, on = true) {
   if (!name) sound.clear(); else if (on) sound.add(name); else sound.delete(name);
-  drawTools(); drawWall();
+  drawSound();
   if (!name || !on || S.tipped) return;
   S.tipped = true; save();
   notice(`If ${name} stays silent, press the speaker at the bottom left of its video once. Chaturbate remembers that for the next streams.`, 14000);
@@ -784,7 +791,7 @@ $('preview').addEventListener('close', () => {
   shown = null;
   const back = view === 'wall' ? heldSound.filter((n) => at(n) >= 0) : [];
   heldSound = [];
-  if (back.length) { back.forEach((n) => sound.add(n)); drawTools(); drawWall(); }
+  if (back.length) { back.forEach((n) => sound.add(n)); drawSound(); }
 });
 
 /* ---------- the wall ---------- */
@@ -795,7 +802,10 @@ function smallCols(small, W) {
 }
 const STOPPED = { private: 'In a private show', group: 'In a group show', hidden: 'In a hidden show', away: 'Away from the camera', 'password protected': 'Now needs a password', missing: 'No room has this name' };
 
-const muteButton = (cls) => button('Mute all', 'off', cls, () => setSound(null), { key: 'mute', 'aria-label': 'Mute all', title: 'Mute all' });
+const muteButton = (cls) => {
+  const any = sound.size > 0, label = any ? 'Mute all' : 'Unmute all';
+  return button(label, any ? 'on' : 'off', cls, soundAll, { key: 'mute', 'aria-label': label, title: any ? 'Turn every sound off' : 'Turn the sound on for every stream' });
+};
 const fullButton = (id) => button('Full screen', 'full', '', () => (id ? $(id) : document.documentElement).requestFullscreen().catch(() => notice('This browser did not allow full screen.')), { key: 'full', 'aria-label': 'Full screen', title: 'Full screen' });
 function drawTools() {
   $('tools').hidden = view !== 'wall';
@@ -804,10 +814,12 @@ function drawTools() {
     fullButton('wall-page'), clearButton(''),
     button('Add stream', 'plus', 'pick', () => pickFor(null), { key: 'add', 'aria-label': 'Add stream', title: 'Add stream' }));
 }
+// Hiding has to be quick, so on a phone its button is always under the thumb: second from the right on both pages.
+const footHide = () => button('Hide everything', 'hide', 'bare eye', () => hide(true), { key: 'hide-foot', 'aria-label': 'Hide everything', title: 'Hide everything' });
 function drawFoot() {
   rebuild($('foot'), view === 'wall'
-    ? [muteButton('bare'), clearButton('bare'), button('Add stream', 'plus', 'pick', () => pickFor(null), { key: 'add', 'aria-label': 'Add stream', title: 'Add stream' }), theatreButton('')]
-    : [h('div', { class: 'foot-minis' }, S.wall.slice(0, 5).map((r) => h('div', { class: 'mini' }, picture(r)))), h('a', { class: 'btn pick', href: '#wall' }, 'Open wall')]);
+    ? [muteButton('bare'), clearButton('bare'), button('Add stream', 'plus', 'pick', () => pickFor(null), { key: 'add', 'aria-label': 'Add stream', title: 'Add stream' }), footHide(), theatreButton('')]
+    : [h('div', { class: 'foot-minis' }, S.wall.slice(0, 5).map((r) => h('div', { class: 'mini' }, picture(r)))), footHide(), h('a', { class: 'btn pick', href: '#wall' }, 'Open wall')]);
 }
 function takeOff(name) {
   const i = at(name);

@@ -296,6 +296,9 @@ body { background: radial-gradient(900px 520px at 88% -8%, #a80f4c 0, transparen
   .foot > .btn { min-height: 48px; }
   [data-view=wall] .foot > .btn { flex: 1; }
   [data-view=wall] .foot > .bare { width: 48px; flex: none; }
+  .foot > .eye { width: 48px; flex: none; padding: 0; justify-content: center; }
+  .foot > .eye span { display: none; }
+  [data-view=browse] .foot > .eye { margin-left: auto; }
   .foot-minis { display: flex; gap: 4px; }
   .foot-minis .mini { width: 34px; }
 }
