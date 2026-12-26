@@ -29,7 +29,8 @@ export function makeSheet(back) {
   sheet.setAttribute('closedby', 'none');
   sheet.innerHTML = `<header>
     <button type="button" class="sheet-back" aria-label="Go back to Roomwall"><img src="${new URL('sheet.svg', import.meta.url)}" alt="" width="28" height="28"></button>
-    <div><strong>${NAME}</strong><p>${['File', 'Edit', 'View', 'Insert', 'Format', 'Data', 'Help'].map((w) => `<span>${w}</span>`).join('')}</p></div></header>
+    <div><strong>${NAME}</strong><p>${['File', 'Edit', 'View', 'Insert', 'Format', 'Data', 'Help'].map((w) => `<span>${w}</span>`).join('')}</p></div>
+    <button type="button" class="sheet-theme" aria-label="Light or dark sheet" title="Light or dark sheet">◐</button></header>
     <p class="sheet-line"><output></output><i>fx</i><output></output></p>
     <div class="sheet-cells" tabindex="0" autofocus><table><colgroup><col class="n"><col class="wide">${count(cols - 1, () => '<col>')}</colgroup>
       <thead><tr><th></th>${count(cols, (c) => `<th>${letter(c)}</th>`)}</tr></thead>
@@ -47,6 +48,7 @@ export function makeSheet(back) {
   pick(body.rows[3].cells[LEFT]);
   sheet.addEventListener('click', (e) => {
     if (e.target.closest('.sheet-back')) back();
+    else if (e.target.closest('.sheet-theme')) window.sheetTheme.toggle();     // dark follows the device until this picks the other one
     else if (e.target.closest('td')) pick(e.target.closest('td'));
   });
   /* The arrow keys move the marked cell. */

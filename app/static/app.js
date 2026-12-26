@@ -401,7 +401,7 @@ function tagField() {
         if (was) mark(Math.max(0, [...list.children].findIndex((o) => o.firstChild.textContent === was)));
       }, () => { tagsInUse = null; });
     }
-    const text = cleanTag(input.value), hits = tagMatches(text).slice(0, 8);
+    const text = cleanTag(input.value), hits = tagMatches(text).slice(0, 100);     // the list scrolls
     list.replaceChildren(...hits.map(([t, rooms], i) => h('li', { id: `${id}-${i}`, role: 'option', 'aria-selected': 'false', onclick: () => add(t) }, h('span', {}, `#${t}`), rooms > 0 && h('span', { class: 'soft' }, `${num(rooms)} live`))));
     if (!hits.length) list.append(h('li', { class: 'none', role: 'presentation' }, !text ? 'No tags to show yet.' : tagsInUse?.length ? `No live room uses #${text} now. Press Enter to add it anyway.` : `Press Enter to add #${text}.`));
     list.hidden = false; active = -1;
@@ -457,6 +457,7 @@ function filterForm() {
     field('Watching now', select('Watching now', LEAST, S.least, (v) => { S.least = Number(v); filtersChanged(); }, { key: 'least' })),
     tick('New rooms only', 'fresh', S.fresh, (on) => { S.fresh = on; filtersChanged(); }),
     tagField(),
+    filtersDone(),     // shown only where the filters open and close
   ];
 }
 let typing;
@@ -466,7 +467,8 @@ function searchBox(label) {
   return h('div', { class: 'searchbox' }, icon('search'), input);
 }
 const sortSelect = () => select('Sort streams', SORTS, S.sort, (v) => { S.sort = v; feed.order = []; save(); drawFilters(); drawFeed(); }, { key: 'sort' });
-const filterToggle = () => button(activeFilters().length ? `Filters: ${activeFilters().length} on` : 'Filters', 'sliders', 'line', () => { filtersOpen = !filtersOpen; drawFilters(); }, { key: 'toggle', 'aria-expanded': String(filtersOpen) });
+const filterToggle = () => button(filtersOpen ? 'Close filters' : activeFilters().length ? `Filters: ${activeFilters().length} on` : 'Filters', filtersOpen ? 'x' : 'sliders', 'line', () => { filtersOpen = !filtersOpen; drawFilters(); }, { key: 'toggle', 'aria-expanded': String(filtersOpen) });
+const filtersDone = () => button('Done', null, 'pick filters-done', () => { filtersOpen = false; drawFilters(); document.querySelector('[data-key=toggle]')?.scrollIntoView({ block: 'nearest' }); }, { key: 'done' });
 
 const theatreButton = (label) => button(label, 'rows', `line${label ? '' : ' bare'}`, () => setTheatre(true), { key: 'theatre', 'aria-label': 'Theatre mode', title: `Only the ${view === 'wall' ? 'videos' : 'room pictures'}, across the whole window` });
 
@@ -827,10 +829,11 @@ function takeOff(name) {
   const next = S.wall[Math.min(i, S.wall.length - 1)];
   if (next) tiles.get(next.name).el.querySelector('.take').focus(); else focusKey('add');
 }
+/* A tap on the video never changes sound. Only the speaker button does. */
 function makeTile(room) {
   const { name } = room;
   const t = {
-    screen: h('div', { class: 'screen', onclick: (e) => { if (e.target === t.screen) setSound(name); } }), viewers: h('span', { class: 'soft watching' }),
+    screen: h('div', { class: 'screen' }), viewers: h('span', { class: 'soft watching' }),
     sound: iconButton('off', '', () => setSound(name, !sound.has(name))),
     lead: iconButton('lead', `Put ${name} in the spotlight`, () => { S.wallSize = 'spotlight'; trade(0, at(name)); }, { class: 'ib spot' }),
   };
@@ -866,12 +869,15 @@ function drawInfo() {
   const r = S.wall[0], st = states.get(r.name);
   const viewers = st?.viewers ?? r.viewers;
   const facts = [viewers != null && ['Watching now', num(viewers)], r.followers != null && ['Followers', num(r.followers)], r.location != null && ['Location', /\p{L}/u.test(r.location) ? r.location : 'Not given']].filter(Boolean);
+  const was = info.querySelector('.taglist'), kept = was && info.dataset.room === r.name && [was.scrollLeft, was.scrollTop];   // a redraw keeps the place in the tags
+  info.dataset.room = r.name;
   info.setAttribute('aria-label', `About ${r.name}`);
   rebuild(info, h('div', {}, h('div', { class: 'split' }, h('h2', {}, r.name), faveButton(r)), h('p', { class: 'soft' }, st && st.status !== 'public' ? 'Not live' : liveFor(r.started))),
     h('p', { class: 'subject' }, st?.subject || r.subject), r.tags.length > 0 && h('ul', { class: 'taglist' }, r.tags.map((t) => h('li', {}, `#${t}`))),
     h('dl', {}, facts.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
     h('div', { class: 'info-actions' }, button('Swap for another stream', 'swap', '', () => pickFor(0), { key: 'swap' }),
       h('a', { class: 'btn line', key: 'page', href: `${SITE}/${encodeURIComponent(r.name)}/`, target: '_blank', rel: 'noreferrer' }, 'Open the room page')));
+  if (kept) info.querySelector('.taglist')?.scrollTo(...kept);
 }
 const adding = () => !$('drawer').hidden && swapAt == null;
 function drawWall() {
@@ -913,6 +919,7 @@ function fit() {
   }
   css('--small', `${small}px`);
   css('--lead', `${lead}px`);
+  css('--lead-h', `${Math.round(lead * 9 / 16) + STRIP}px`);   // the details never run taller than the large stream
   css('--info', `${W - lead - GAP - 1}px`);   // fills the rest of the large stream's row
 }
 /* Theatre mode never shows part of a picture. When there are more rows than the window holds, the rows are made
@@ -956,7 +963,8 @@ function fitRows(W, css) {
   const n = S.theatre ? S.wall.length : Math.max(1, S.wall.length + adding()), big = S.theatre && spotlit(), few = n < CELLS.length;
   const fitted = wallSize() === 'fit';
   const gap = S.theatre ? THEATRE_GAP : GAP, strip = S.theatre ? 0 : STRIP;
-  const H = innerHeight - (S.theatre ? 0 : $('stage').getBoundingClientRect().top + scrollY + 16);
+  // The phone's bottom bar lies over the page, so its height is not free for streams.
+  const H = innerHeight - (S.theatre ? 0 : $('stage').getBoundingClientRect().top + scrollY + 16 + $('foot').offsetHeight);
   // Every choice below uses the width without a scroll bar. Otherwise a bar that comes and goes would change the
   // choice, which would bring the bar back, without end.
   const free = W + innerWidth - document.documentElement.clientWidth;
