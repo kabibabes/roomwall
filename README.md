@@ -22,7 +22,7 @@ There is nothing to learn. Press the heart on a room and it is on your wall.
 - **Ask for everything you like at once.** Pick up to four tags, such as blonde and feet. Rooms with all of them come first, then the ones that come close. Suggestions appear as you type, with how many rooms are live for each.
 - **Find your type fast.** Filter by category, region, viewers or new rooms, or search a name or topic. The pictures refresh every 15 seconds, so you see who is worth a click.
 - **Look before you add.** Open a preview with sound, then flick from room to room with the left and right arrow keys until someone stops you.
-- **Hear only the one you want.** Sound comes from one room at a time. Press the speaker on another and the sound moves there.
+- **Hear the ones you want.** Each video has its own speaker button, so sound can come from one room or several. Mute all turns every one off.
 - **Favourites ready when you are.** Star the ones you like. Roomwall shows who is live, and one button puts them all on your wall.
 - **Pick while you browse Chaturbate.** An optional [browser script](#pick-rooms-on-chaturbate-itself) puts a heart on every room there. Collect as you go, then play them all together with one press.
 - **Nothing in the way.** Theatre mode leaves only the videos, each one whole and as big as your screen allows. Names and buttons show on the one you point at.
@@ -56,7 +56,8 @@ To use a VPN, choose the categories or open it on your phone, [set it up with Do
 ## Getting around
 
 - **Heart and star.** The heart puts a room on your wall. The star saves it as a favourite.
-- **Sizes.** Spotlight is one large stream with small ones below it. Small, Medium and Large show them all at the same size.
+- **Sizes.** Spotlight is one large stream with small ones below it. Fit shows every stream in the window at the largest size that fits. Small, Medium and Large show them all at the same size.
+- **Other tabs.** The streams stop while Roomwall's tab is not in front, and start again when you come back.
 - **Theatre mode.** The round button at the bottom right holds the settings. Point at it to see Leave as well.
 - **Hide everything.** Press the key left of 1, or the crossed-out eye at the top right. The same key brings you back, and so does the icon at the top left of the sheet. The address bar and your browser history stay as they are.
 - **Clear wall** empties the wall, and Undo brings the streams back.

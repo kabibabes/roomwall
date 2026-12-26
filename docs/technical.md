@@ -232,7 +232,7 @@ Chaturbate does not document the parts used here, and they can change without no
 **Player** (`/embed/<room>/`)
 
 - `embed_video_only=1` shows the video alone. Without `disable_overlay=1` an invisible link covers it and opens the room in a new tab.
-- The player remembers its sound setting in the browser, once per web address, and starts muted until its own speaker is pressed. Silent players on the same address would save "muted" again. So the stream with sound uses `chaturbate.com` and the silent ones use `de.chaturbate.com`, which plays the same video.
+- The player remembers its sound setting in the browser, once per web address, and starts muted until its own speaker is pressed. Silent players on the same address would save "muted" again. So the streams with sound use `chaturbate.com` and the silent ones use `de.chaturbate.com`, which plays the same video.
 - The player's page is slightly taller than its video, so the frame has scrolling turned off.
 - The frame is sandboxed without pop-up or page-change permission.
 

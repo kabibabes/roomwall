@@ -9,7 +9,8 @@ const LEAST = [[0, 'Any number'], [100, '100 or more'], [1000, '1,000 or more']]
 const SORTS = [['watched', 'Most watched'], ['started', 'Newest online'], ['name', 'Room name']];
 const SIZES = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']];
 // The wall's sizes and how many streams each puts in a row. Spotlight is one large stream with the others small.
-const WALL_SIZES = [['spotlight', 'Spotlight'], ...SIZES], IN_A_ROW = { small: 4, medium: 3, large: 2 };
+// Fit picks the number in a row that shows every stream in the window at the largest size.
+const WALL_SIZES = [['spotlight', 'Spotlight'], ['fit', 'Fit'], ...SIZES], IN_A_ROW = { small: 4, medium: 3, large: 2 };
 const NO_FILTERS = { genders: [], region: '', least: 0, tags: [], fresh: false };
 const DEFAULTS = { q: '', ...NO_FILTERS, sort: 'watched', wall: [], wallSize: 'spotlight', faves: [], theatre: false, size: 'medium' };
 const FAVES_MAX = 45;   // five status requests a minute at most
@@ -21,7 +22,7 @@ const GAP = 10, THEATRE_GAP = 2, STRIP = 44, KEY = 'roomwall';
 const $ = (id) => document.getElementById(id);
 const phone = matchMedia('(max-width: 700px)'), touch = matchMedia('(hover: none)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const S = load();
-let sound = null;          // name of the one room with sound on
+const sound = new Set();   // names of the rooms with sound on
 let swapAt = null;         // wall position the next pick replaces
 let view = 'browse';
 let filtersOpen = false;
@@ -134,10 +135,10 @@ async function askStates(rooms) {
   return got;
 }
 /* Chaturbate's player saves one sound setting per web address and applies it to every stream it opens there.
-   So the one stream with sound uses the main address, and the silent ones use the German address, which
+   So the streams with sound use the main address, and the silent ones use the German address, which
    shows the same video and cannot change that setting. Without the autoplay permission they cannot start loud. */
 function player(name, loud) {
-  if (covered) return '';     // it starts when the sheet goes away
+  if (covered || document.hidden) return '';     // it starts when the sheet goes away or the tab is in front again
   const q = new URLSearchParams({ bgcolor: 'black', embed_video_only: 1, disable_overlay: 1, mobileRedirect: 'never' });
   if (!loud) q.set('disable_sound', 1);
   return h('iframe', {
@@ -177,7 +178,7 @@ const at = (name) => S.wall.findIndex((r) => r.name === name);
 function add(room) {
   if (swapAt != null) {
     const old = S.wall[swapAt];
-    if (old && old.name === sound) sound = null;
+    if (old) sound.delete(old.name);
     if (old) states.delete(old.name);
     S.wall[swapAt] = room;
     swapAt = null;
@@ -214,14 +215,14 @@ function remove(name) {
   const i = at(name);
   if (i < 0) return;
   S.wall.splice(i, 1);
-  if (sound === name) sound = null;
+  sound.delete(name);
   if (swapAt != null) { swapAt = null; if (view === 'wall') drawDrawer(); }
   states.delete(name);
   changed();
 }
 function clearWall(e) {
-  const before = { wall: S.wall, sound, states: new Map(states) };
-  S.wall = []; sound = null; swapAt = null; states.clear();
+  const before = { wall: S.wall, sound: [...sound], states: new Map(states) };
+  S.wall = []; sound.clear(); swapAt = null; states.clear();
   if (!$('drawer').hidden) drawDrawer();
   if ($('booth').matches(':popover-open')) $('booth').hidePopover();     // it can lie over the Undo button
   changed();
@@ -230,7 +231,7 @@ function clearWall(e) {
     S.wall = [...before.wall, ...S.wall.filter((r) => !before.wall.some((o) => o.name === r.name))];
     swapAt = null;
     for (const [name, st] of before.states) if (!states.has(name)) states.set(name, st);
-    if (view === 'wall' && !sound && at(before.sound) >= 0) sound = before.sound;
+    if (view === 'wall' && !sound.size) before.sound.filter((n) => at(n) >= 0).forEach((n) => sound.add(n));
     $('notice').hidden = true;
     if (!$('drawer').hidden) drawDrawer();
     changed();
@@ -246,10 +247,11 @@ function trade(i, j) {
   if (swapAt === i) swapAt = j; else if (swapAt === j) swapAt = i;
   changed();
 }
-function setSound(name) {
-  sound = name;
+/* Each stream's sound goes on or off by itself, so several can be heard at once. No name turns every sound off. */
+function setSound(name, on = true) {
+  if (!name) sound.clear(); else if (on) sound.add(name); else sound.delete(name);
   drawTools(); drawWall();
-  if (!name || S.tipped) return;
+  if (!name || !on || S.tipped) return;
   S.tipped = true; save();
   notice(`If ${name} stays silent, press the speaker at the bottom left of its video once. Chaturbate remembers that for the next streams.`, 14000);
 }
@@ -262,13 +264,19 @@ function draw() {
 
 const spotlit = () => S.wallSize === 'spotlight';
 const wallSize = () => (phone.matches && S.wallSize === 'small' ? 'medium' : S.wallSize);   // a phone is too narrow for Small
+// For Fit: the number of streams in a row, from 1 to all of them, that gives the widest video.
+function widestRow(n, width) {
+  let best = 1;
+  for (let cols = 2; cols <= n; cols++) if (width(cols) > width(best)) best = cols;
+  return best;
+}
 const sizeSwitch = () => segments('Video size', WALL_SIZES.filter(([v]) => !phone.matches || v !== 'small'), wallSize(), (v) => { S.wallSize = v; changed(); });
 
 function drawPanel() {
   const minis = Array.from({ length: Math.max(S.wall.length, 4) }, (_, i) => (S.wall[i] ? h('div', { class: 'mini' }, picture(S.wall[i])) : h('div', { class: 'mini hole' })));
   const map = spotlit()
     ? h('div', { class: 'map', 'aria-hidden': 'true' }, h('div', { class: 'map-top' }, minis[0], h('div', { class: 'lines' }, h('i'), h('i'), h('i'), h('i'))), h('div', { class: 'map-row', style: `--n:${smallCols(minis.length - 1, 1200)}` }, minis.slice(1)))
-    : h('div', { class: 'map', 'aria-hidden': 'true' }, h('div', { class: 'map-row', style: `--n:${IN_A_ROW[S.wallSize]}` }, minis));
+    : h('div', { class: 'map', 'aria-hidden': 'true' }, h('div', { class: 'map-row', style: `--n:${IN_A_ROW[S.wallSize] || widestRow(minis.length, (cols) => Math.min(innerWidth / cols, innerHeight / Math.ceil(minis.length / cols) * 16 / 9))}` }, minis));
   rebuild($('picked'),
     h('div', { class: 'split' }, h('h2', {}, 'Your wall'), clearButton('line small')),
     sizeSwitch(), map,
@@ -638,12 +646,21 @@ function drawBooth() {
 let resting, blind = false;
 function wake(e) {
   if (!S.theatre || (e?.type === 'pointerover' && e.pointerType !== 'mouse')) return;
-  if (e?.type === 'pointerdown') blind = touch.matches && !document.body.classList.contains('awake'); else if (e?.type === 'keydown') blind = false;
+  if (e?.type === 'pointerdown') {
+    // On the wall a tap brings up the name and buttons of the tapped video only. The video with sound keeps its own taps, so its strip comes up with any tap.
+    const tile = e.target.closest?.('.tile'), awake = document.body.classList.contains('awake');
+    blind = touch.matches && (tile ? !(tile.classList.contains('shown') || (awake && tile.classList.contains('loud'))) : !awake);
+    for (const t of document.querySelectorAll('.tile.shown')) if (t !== tile) t.classList.remove('shown');
+    tile?.classList.add('shown');
+  } else if (e?.type === 'keydown') blind = false;
   // After Escape closes the menu the button has the keyboard focus, which would keep it on the picture.
   if (e?.type === 'pointermove' && document.activeElement === $('corner') && !$('booth').matches(':popover-open')) $('corner').blur();
   document.body.classList.add('awake');
   clearTimeout(resting);
-  resting = setTimeout(() => document.body.classList.remove('awake'), 2500);
+  resting = setTimeout(() => {
+    document.body.classList.remove('awake');
+    for (const t of document.querySelectorAll('.tile.shown')) t.classList.remove('shown');
+  }, 2500);
 }
 /* On a touch screen the first tap only brings up the names and buttons. It never presses one that was still hidden. */
 addEventListener('click', (e) => {
@@ -657,15 +674,15 @@ function fillTheatre() {
 }
 
 /* ---------- the preview ---------- */
-let heldSound = null;      // the wall stream that waits in silence while a preview is open
+let heldSound = [];        // the wall streams that wait in silence while a preview is open
 let shown = null;          // the open preview: its room, and the list its arrows step through
 let starting;
 const inFeed = () => feed.order;
 const notOnWall = () => feed.order.filter((r) => at(r.name) < 0 || r.name === shown.room.name);
 
 function preview(room, list = inFeed) {
-  heldSound = sound;
-  if (sound) setSound(null);
+  heldSound = [...sound];
+  if (sound.size) setSound(null);
   shown = { room, list, stepped: false };
   drawPreview();
   $('preview').showModal();
@@ -765,8 +782,9 @@ $('preview').addEventListener('close', () => {
   // After stepping, the list continues at the room seen last.
   if (shown?.stepped && shown.list === inFeed) feed.cards.get(shown.room.name)?.querySelector('.pic').focus();
   shown = null;
-  if (heldSound && view === 'wall' && at(heldSound) >= 0) setSound(heldSound);
-  heldSound = null;
+  const back = view === 'wall' ? heldSound.filter((n) => at(n) >= 0) : [];
+  heldSound = [];
+  if (back.length) { back.forEach((n) => sound.add(n)); drawTools(); drawWall(); }
 });
 
 /* ---------- the wall ---------- */
@@ -801,7 +819,7 @@ function makeTile(room) {
   const { name } = room;
   const t = {
     screen: h('div', { class: 'screen', onclick: (e) => { if (e.target === t.screen) setSound(name); } }), viewers: h('span', { class: 'soft watching' }),
-    sound: iconButton('off', '', () => setSound(sound === name ? null : name)),
+    sound: iconButton('off', '', () => setSound(name, !sound.has(name))),
     lead: iconButton('lead', `Put ${name} in the spotlight`, () => { S.wallSize = 'spotlight'; trade(0, at(name)); }, { class: 'ib spot' }),
   };
   t.el = h('article', { class: 'tile', 'aria-label': name }, t.screen, h('div', { class: 'strip' },
@@ -809,7 +827,7 @@ function makeTile(room) {
   return t;
 }
 function drawTile(t, room, i) {
-  const { name } = room, st = states.get(name), loud = sound === name;
+  const { name } = room, st = states.get(name), loud = sound.has(name);
   const stopped = st && st.status !== 'public';
   t.el.style.order = i ? i + 1 : 0;
   t.el.classList.toggle('lead', spotlit() && i === 0);
@@ -924,6 +942,7 @@ function fitCards() {
 const CELLS = [1, 1, 3, 3, 4, 5, 3, 4, 4, 5, 5];   // streams on the wall -> cells in a row, all but one under the large stream
 function fitRows(W, css) {
   const n = S.theatre ? S.wall.length : Math.max(1, S.wall.length + adding()), big = S.theatre && spotlit(), few = n < CELLS.length;
+  const fitted = wallSize() === 'fit';
   const gap = S.theatre ? THEATRE_GAP : GAP, strip = S.theatre ? 0 : STRIP;
   const H = innerHeight - (S.theatre ? 0 : $('stage').getBoundingClientRect().top + scrollY + 16);
   // Every choice below uses the width without a scroll bar. Otherwise a bar that comes and goes would change the
@@ -934,7 +953,8 @@ function fitRows(W, css) {
   const rowsOf = (cols, span = spanOf(cols)) => (big ? span + Math.max(0, Math.ceil((n - 1 - span * (cols - span)) / cols)) : Math.ceil(n / cols));
   // A long Spotlight wall takes the number of columns that gives the largest small streams with all of them in view.
   const widest = () => [5, 6, 7, 8, 9, 10, 11, 12].map((cols) => [Math.min(height(rowsOf(cols)), (free - gap * (cols - 1)) / cols), cols]).reduce((a, b) => (b[0] >= a[0] ? b : a))[1];
-  let cols = big ? (phone.matches ? 2 : few ? CELLS[n] : widest()) : S.theatre && n === 1 && wallSize() === 'large' ? 1 : (IN_A_ROW[wallSize()] || 3) - (free < 760 ? 1 : 0);
+  let cols = big ? (phone.matches ? 2 : few ? CELLS[n] : widest()) : S.theatre && n === 1 && wallSize() === 'large' ? 1
+    : fitted ? widestRow(n, (c) => Math.min(height(Math.ceil(n / c)), (free - gap * (c - 1)) / c)) : (IN_A_ROW[wallSize()] || 3) - (free < 760 ? 1 : 0);
   // Small puts more in a row once the wall is too long for the window.
   if (!big && wallSize() === 'small') while (height(Math.ceil(n / cols)) < 240 && (free - gap * cols) / (cols + 1) >= 240) cols++;
   offerPlace(S.wall.length, cols);
@@ -942,9 +962,10 @@ function fitRows(W, css) {
   const across = Math.floor((W - gap * (cols - 1)) / cols);
   const whole = height(rows);
   // Medium and Large shrink to show the whole wall, but always stay clearly larger than the next smaller size.
-  const least = big ? 0 : wallSize() === 'small' ? 240 : (free - gap * cols) / (cols + 1) * 1.15;
+  // Fit stops shrinking at 100 pixels across; a window too short for that scrolls.
+  const least = big ? 0 : fitted ? 100 : wallSize() === 'small' ? 240 : (free - gap * cols) / (cols + 1) * 1.15;
   let cell = across, row = 0, band = 0;
-  if (whole < across && !phone.matches && whole >= least) cell = whole;
+  if (whole < across && (fitted || !phone.matches) && whole >= least) cell = whole;
   else if (whole < across && S.theatre) {
     ({ row, cell, band } = wholeRows(across));
     // The end of the wall would cut the large stream, so show it all.
@@ -992,7 +1013,7 @@ function openDrawer(open) {
   drawDrawer();
   drawWall();
   $('drawer').scrollIntoView({ block: 'nearest' });
-  $('drawer').querySelector('input')?.focus();
+  if (!touch.matches) $('drawer').querySelector('input')?.focus();     // on a touch screen the keyboard opens only when a field is tapped
 }
 function drawDrawer() {
   if ($('drawer').hidden) return;
@@ -1053,7 +1074,7 @@ addEventListener('keydown', (e) => {
 function route() {
   const sent = takeSent();
   view = location.hash === '#wall' ? 'wall' : 'browse';
-  if (view === 'browse') { sound = null; if (!$('drawer').hidden) openDrawer(false); }
+  if (view === 'browse') { sound.clear(); if (!$('drawer').hidden) openDrawer(false); }
   document.body.dataset.view = view;
   $('browse-page').hidden = view !== 'browse';
   $('wall-page').hidden = view !== 'wall';
@@ -1076,7 +1097,7 @@ addEventListener('storage', (e) => {
   const { wall, faves } = load();
   if (JSON.stringify([wall, faves]) === JSON.stringify([S.wall, S.faves])) return;
   Object.assign(S, { wall, faves });
-  if (sound && at(sound) < 0) sound = null;
+  for (const n of [...sound]) if (at(n) < 0) sound.delete(n);
   if (swapAt != null) openDrawer(false);
   document.querySelectorAll('[data-fave]').forEach(syncFave);
   draw(); drawFaves(); checkStates(); checkFaves();
@@ -1086,7 +1107,15 @@ addEventListener('scroll', () => { down = scrollY >= lastTop; lastTop = scrollY;
 document.addEventListener('scrollend', glide);
 for (const type of ['pointermove', 'pointerover', 'pointerdown', 'keydown']) addEventListener(type, wake, { passive: true });
 document.addEventListener('fullscreenchange', fit);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkStates(); checkFaves(); refreshPictures(); } });
+/* A tab that is not in front plays nothing. This page cannot pause a player, so every player goes, and the
+   streams start again when the tab is back. */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return document.querySelectorAll('iframe').forEach((el) => el.remove());
+  tiles.forEach((t) => { t.mode = null; });
+  drawWall();
+  if ($('preview').open && !covered) drawPreview();
+  checkStates(); checkFaves(); refreshPictures();
+});
 document.addEventListener('keydown', (e) => {
   if (document.fullscreenElement?.tagName === 'IFRAME') return;     // one video fills the screen, and only the hide key works there
   const clearing = e.target.type === 'search' && e.target.value;   // the first Escape empties the search box

@@ -367,10 +367,10 @@ body.theatre { padding-bottom: 0; }
 @media (hover: hover) {
   .theatre.awake .tile:hover .strip, .theatre .strip:has(:focus-visible) { opacity: 1; }
 }
-/* A finger cannot point, so a tap brings up every name for a moment. */
+/* A finger cannot point, so a tap brings up the name of the tapped video for a moment. The video with sound keeps its own taps, so any tap brings up its name too. */
 @media (hover: none) {
   .theatre .strip { visibility: hidden; }
-  .theatre.awake .strip { visibility: visible; opacity: 1; }
+  .theatre .tile.shown .strip, .theatre.awake .tile.loud .strip { visibility: visible; opacity: 1; }
 }
 
 /* The corner: settings, and beside it the way out while you point at the corner. */
@@ -447,3 +447,10 @@ body:has(.booth:popover-open) .tile iframe { pointer-events: none; }     /* a pr
 .sheet footer { min-height: 32px; padding: 0 12px 0 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; border-top: 1px solid var(--rule); background: var(--head); }
 .sheet footer b { padding: 7px 12px; background: #fff; color: var(--pick); }
 .sheet footer p { margin-left: auto; padding: 4px 0; }
+
+/* A phone held sideways has little height, so the top bar stays on one line and the name makes way for the buttons. */
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 701px) {
+  .bar { min-height: 52px; padding: 4px 12px; flex-wrap: nowrap; gap: 8px; }
+  .bar .brand { display: none; }
+  .tools { flex-wrap: nowrap; gap: 6px; }
+}
