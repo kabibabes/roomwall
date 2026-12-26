@@ -126,6 +126,17 @@ html:not(:has(.theatre)) { overflow-y: scroll; }
 .tile { container: tile / inline-size; }
 .stage:focus { outline: 0; }     /* it only holds the keyboard after a click on a video in Theatre mode */
 .tile.lead { width: var(--lead); }
+/* A stream being moved to another place on the wall. */
+.tile { -webkit-touch-callout: none; user-select: none; }
+.stage.sorting, .stage.sorting .tile { cursor: grabbing; }
+.tile.moving { opacity: .6; scale: .96; box-shadow: 0 0 0 2px var(--pick); z-index: 2; }
+.tile { position: relative; }
+.about { display: none; position: absolute; top: 8px; right: 8px; z-index: 1; border-radius: 999px; background: rgb(0 0 0 / .55); color: #fff; }
+.ib.about[aria-pressed=true] { background: rgb(0 0 0 / .55); color: var(--pick); }
+.stage[data-size=spotlight] .tile.lead .about { display: inline-flex; }
+.theatre .about, .tile:has(.stopped) .about { display: none !important; }
+/* With the details shut, the large stream's margins fill its row, so the small streams start below it. */
+.stage.plain .tile.lead { margin-inline: calc((100% - var(--lead)) / 2); }
 .screen { aspect-ratio: 16 / 9; background: var(--screen); }
 .screen iframe { display: block; width: 100%; height: 100%; border: 0; }
 /* A click on a silent stream does nothing: it must not reach Chaturbate's player, whose own speaker could start sound. */

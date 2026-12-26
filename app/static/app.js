@@ -12,7 +12,7 @@ const SIZES = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']];
 // Fit picks the number in a row that shows every stream in the window at the largest size.
 const WALL_SIZES = [['spotlight', 'Spotlight'], ['fit', 'Fit'], ...SIZES], IN_A_ROW = { small: 4, medium: 3, large: 2 };
 const NO_FILTERS = { genders: [], region: '', least: 0, tags: [], fresh: false };
-const DEFAULTS = { q: '', ...NO_FILTERS, sort: 'watched', wall: [], wallSize: 'spotlight', faves: [], theatre: false, size: 'medium' };
+const DEFAULTS = { q: '', ...NO_FILTERS, sort: 'watched', wall: [], wallSize: 'spotlight', details: false, faves: [], theatre: false, size: 'medium' };
 const FAVES_MAX = 45;   // five status requests a minute at most
 const TAGS_MAX = 4;     // tags in one search, as on the server
 const SENT_MAX = 50;    // rooms taken from one address
@@ -59,6 +59,7 @@ const PATHS = {
   off: '<path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>',
   full: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>', swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   lead: '<rect x="3" y="4" width="18" height="10" rx="1"/><path d="M4 19h4M10 19h4M16 19h4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/>',
   rows: '<rect x="2" y="5" width="20" height="14" rx="1"/><path d="M2 12h20M8.7 5v14M15.3 5v14"/>',
   hide: '<path d="M3 3l18 18M10 5.6a10 10 0 0 1 2-.2c5 0 8.5 4 9.5 6.6a12 12 0 0 1-2.6 3.8M6.3 7.2A12.6 12.6 0 0 0 2.5 12c1 2.6 4.5 6.6 9.5 6.6a9.9 9.9 0 0 0 4.4-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
@@ -829,6 +830,48 @@ function takeOff(name) {
   const next = S.wall[Math.min(i, S.wall.length - 1)];
   if (next) tiles.get(next.name).el.querySelector('.take').focus(); else focusKey('add');
 }
+/* Hold a stream, or drag it with a mouse, to move it. The others make room as it passes over them. A stream with
+   sound is held by its name strip, because its video belongs to Chaturbate's player. */
+{
+  const HOLD = 380, SLACK = 10;
+  let start = null, drag = null, timer = 0, dropped = 0;
+  const begin = () => { drag = { el: start.el, name: start.el.getAttribute('aria-label'), over: null }; drag.el.classList.add('moving'); $('stage').classList.add('sorting'); navigator.vibrate?.(15); };
+  const end = () => {
+    clearTimeout(timer); start = null;
+    if (!drag) return;
+    drag.el.classList.remove('moving'); $('stage').classList.remove('sorting'); drag = null; dropped = Date.now();
+    changed();
+  };
+  $('stage').addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.tile');
+    if (!el || e.button || !e.isPrimary || S.wall.length < 2 || e.target.closest('button, a, input')) return;
+    start = { el, x: e.clientX, y: e.clientY, id: e.pointerId };
+    clearTimeout(timer);
+    if (e.pointerType !== 'mouse') timer = setTimeout(() => { if (start && !drag) begin(); }, HOLD);
+  });
+  addEventListener('pointermove', (e) => {
+    if (!start || e.pointerId !== start.id) return;     // another finger is not the one that holds
+    if (e.pointerType === 'mouse' && !e.buttons) return end();     // the release happened outside the window
+    if (!drag && Math.hypot(e.clientX - start.x, e.clientY - start.y) > SLACK) {
+      if (e.pointerType === 'mouse') begin(); else { clearTimeout(timer); start = null; }     // a finger that moves before the hold ends is scrolling
+    }
+    if (!drag) return;
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#stage .tile');
+    if (!over || over === drag.el) { drag.over = null; return; }
+    if (over === drag.over) return;
+    drag.over = over;
+    const from = at(drag.name), to = at(over.getAttribute('aria-label'));
+    if (from < 0 || to < 0) return;
+    const swapping = swapAt == null ? null : S.wall[swapAt]?.name;     // the stream a pick will replace keeps that role
+    S.wall.splice(to, 0, ...S.wall.splice(from, 1));
+    if (swapping) swapAt = at(swapping);
+    drawWall();
+  }, true);
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (!start || e.pointerId === start.id) end(); }, true);
+  $('stage').addEventListener('touchmove', (e) => { if (drag) e.preventDefault(); }, { passive: false });     // the page stays still while a stream is carried
+  $('stage').addEventListener('contextmenu', (e) => { if (drag || start) e.preventDefault(); });               // a long press must not open the browser's menu
+  $('stage').addEventListener('click', (e) => { if (Date.now() - dropped < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+}
 /* A tap on the video never changes sound. Only the speaker button does. */
 function makeTile(room) {
   const { name } = room;
@@ -836,8 +879,10 @@ function makeTile(room) {
     screen: h('div', { class: 'screen' }), viewers: h('span', { class: 'soft watching' }),
     sound: iconButton('off', '', () => setSound(name, !sound.has(name))),
     lead: iconButton('lead', `Put ${name} in the spotlight`, () => { S.wallSize = 'spotlight'; trade(0, at(name)); }, { class: 'ib spot' }),
+    // The large stream's details stay shut until this is pressed, and the choice is kept.
+    about: iconButton('info', 'Stream details', () => { S.details = !S.details; save(); drawWall(); }, { class: 'ib about' }),
   };
-  t.el = h('article', { class: 'tile', 'aria-label': name }, t.screen, h('div', { class: 'strip' },
+  t.el = h('article', { class: 'tile', 'aria-label': name }, t.screen, t.about, h('div', { class: 'strip' },
     h('strong', { title: name }, name), t.viewers, t.sound, t.lead, iconButton('x', `Take ${name} off the wall`, () => takeOff(name), { class: 'ib take' })));
   return t;
 }
@@ -854,6 +899,8 @@ function drawTile(t, room, i) {
   t.sound.title = loud ? 'Turn sound off' : 'Play sound';
   t.sound.setAttribute('aria-pressed', String(loud));
   t.lead.hidden = spotlit() && i === 0;
+  t.about.setAttribute('aria-pressed', String(!!S.details));
+  t.about.title = S.details ? 'Hide the details' : 'Show the details';
   const mode = stopped ? `${st.status}|${st.since}` : `play|${loud}`;
   if (t.mode === mode) return;     // leave a playing video alone
   t.mode = mode;
@@ -891,7 +938,8 @@ function drawWall() {
     drawTile(t, r, i);
   });
   const showInfo = spotlit() && S.wall.length > 0 && !S.theatre;
-  if (showInfo) { drawInfo(); if (!info.isConnected) stage.append(info); } else info.remove();
+  stage.classList.toggle('plain', showInfo && !S.details);     // the large stream has its row to itself
+  if (showInfo && S.details) { drawInfo(); if (!info.isConnected) stage.append(info); } else info.remove();
   slot.replaceChildren(icon('plus', 24), h('span', {}, !S.wall.length ? 'It’s quiet in here. Invite someone in' : adding() ? 'Next stream goes here' : 'Add stream'));
   slot.classList.toggle('next', adding());
   if (!slot.isConnected) stage.append(slot);
@@ -915,7 +963,7 @@ function fit() {
   if (!phone.matches) {
     const rows = Math.ceil(under / cols);
     const tall = H - rows * (small * 9 / 16 + STRIP + GAP) - STRIP;
-    lead = Math.floor(Math.min(W * 0.7, Math.max(W * 0.5, tall * 16 / 9)));
+    lead = Math.floor(Math.min(W * (S.details ? 0.7 : 1), Math.max(W * 0.5, tall * 16 / 9)));     // with the details shut the large stream may take the whole row
   }
   css('--small', `${small}px`);
   css('--lead', `${lead}px`);
