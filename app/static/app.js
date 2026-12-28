@@ -26,7 +26,7 @@ const sound = new Set();   // names of the rooms with sound on
 let swapAt = null;         // wall position the next pick replaces
 let view = 'browse';
 let filtersOpen = false;
-const emptyFeed = () => ({ rooms: [], order: [], cards: new Map(), grew: true, tags: S.tags, stages: tagStages(S.tags), next: 0, total: null, locked: 0, matched: true, loading: false, error: '' });
+const emptyFeed = () => ({ rooms: [], order: [], cards: new Map(), grew: true, tags: S.tags, stages: tagStages(S.tags), next: 0, total: null, locked: 0, matched: true, named: null, loading: false, error: '' });
 let feed = emptyFeed();
 let request;
 const tiles = new Map();   // room name -> { el, screen, mode, ... }
@@ -338,7 +338,7 @@ function drawFaves() {
       return h('li', { class: on ? 'fave' : 'fave away' },
         h('button', { type: 'button', class: 'pic', disabled: !on, 'aria-label': `Preview ${r.name}`, onclick: () => preview(r, () => live) }, picture(r)), faveButton(r),
         h('strong', { class: 'name', title: r.name }, r.name),
-        h('span', { class: 'soft' }, !st ? 'Checking…' : on ? `${num(st.viewers)} watching` : st.status === 'offline' ? 'Offline' : STOPPED[st.status] || 'Not showing video'),
+        h('span', { class: 'soft' }, !st ? 'Checking…' : on ? `${num(st.viewers)} watching` : notLive(st.status)),
         on && addButton(r));
     })));
   $('faves').querySelectorAll('[data-add]').forEach(syncAdd);
@@ -499,11 +499,24 @@ function tagStages(tags) {
   const pairs = tags.flatMap((a, i) => tags.slice(i + 1).map((b) => step(a, b)));
   return [...(tags.length > 2 ? [[step(...tags)]] : []), pairs, tags.map((t) => step(t))];
 }
+/* The list holds live rooms only. A search for a room's full name also asks for that one room, so an offline room can
+   be saved as a favourite. Chaturbate finds offline rooms by their full name only. */
+async function findNamed(mine) {
+  const name = query().toLowerCase();
+  if (!/^[a-z0-9_]{1,60}$/.test(name)) return;
+  const st = (await askStates([{ name }]))[0]?.[1];
+  if (!st || st.status === 'missing' || feed !== mine) return;
+  const live = st.status === 'public', text = live ? '' : notLive(st.status);
+  // A favourite keeps what is saved here, so the numbers of a room that is not live are left out.
+  const room = { name, tags: [], img: `https://thumb.live.mmcdn.com/riw/${name}.jpg`, ...(live && { viewers: st.viewers, subject: st.subject }) };
+  feed.named = { room, card: card(room, text, () => [room]), text };
+  drawFeed();
+}
 const shared = (room) => S.tags.filter((t) => room.tags.includes(t));
 async function loadRooms(more = false) {
   request?.abort();
   const mine = request = new AbortController();
-  if (!more) feed = emptyFeed();
+  if (!more) { feed = emptyFeed(); findNamed(feed); }
   Object.assign(feed, { loading: true, error: '' });
   drawFeed();
   try {
@@ -561,13 +574,14 @@ function cardTags(room) {
   const mine = S.tags.length > 1 ? shared(room) : [], rest = room.tags.filter((t) => !mine.includes(t)).slice(0, Math.max(0, 3 - mine.length));
   return [...mine.map((t) => h('b', {}, `#${t}`)), ...rest.map((t) => `#${t}`)].flatMap((t, i) => (i ? [' ', t] : [t]));
 }
-function card(room) {
-  return h('article', { class: 'card' },
-    h('button', { type: 'button', class: 'pic', 'aria-label': `Preview ${room.name}`, onclick: () => preview(room) }, picture(room), room.isNew && h('span', { class: 'flag' }, 'New')), faveButton(room),
+// With a text in `off` the room is not live: the card says so, and only its star can be pressed.
+function card(room, off = '', list = inFeed) {
+  return h('article', { class: off ? 'card away' : 'card' },
+    h('button', { type: 'button', class: 'pic', disabled: !!off, 'aria-label': `Preview ${room.name}`, onclick: () => preview(room, list) }, picture(room), room.isNew && h('span', { class: 'flag' }, 'New')), faveButton(room),
     h('div', { class: 'card-body' },
-      h('div', { class: 'split' }, h('h3', { title: room.name }, room.name), h('span', { class: 'soft nowrap' }, num(room.viewers), h('span', { class: 'wide' }, ' watching'))),
-      h('p', { class: 'soft tags' }, room.tags.length ? cardTags(room) : '\u00a0'),
-      addButton(room)));
+      h('div', { class: 'split' }, h('h3', { title: room.name }, room.name), !off && h('span', { class: 'soft nowrap' }, num(room.viewers), h('span', { class: 'wide' }, ' watching'))),
+      off ? h('p', { class: 'soft' }, off) : h('p', { class: 'soft tags' }, room.tags.length ? cardTags(room) : '\u00a0'),
+      !off && addButton(room)));
 }
 function found(room) {
   return h('li', { class: 'found' },
@@ -586,10 +600,14 @@ function drawFeed() {
   feed.order = rooms;
   const count = feed.rooms.length;
   const all = many && feed.rooms.filter((r) => shared(r).length === S.tags.length).length, them = S.tags.length === 2 ? 'both tags' : `all ${S.tags.length} tags`;
+  const named = view === 'browse' && feed.named && !feed.rooms.some((r) => r.name === feed.named.room.name) ? feed.named : null;
   const summary = feed.error ? feed.error
     : feed.loading && !count ? 'Seeing who’s on…'
+      : !count && named ? (named.text ? `${named.room.name} is not live now. Press the star to save the room as a favourite.` : `${named.room.name} is live now. No other live stream matches.`)
       : !count ? 'No live stream matches. Remove a filter or change the search.'
-        : [!feed.matched && `No live stream matches “${query()}”. Chaturbate suggests these instead.`,
+        : [!feed.matched && (!named ? `No live stream matches “${query()}”. Chaturbate suggests these instead.`
+          : named.text ? `${named.room.name} is not live now. Press the star to save the room as a favourite. Chaturbate suggests the live rooms below.`
+            : 'The room you searched for comes first. Chaturbate suggests the others.'),
           many ? `${num(count)} streams shown, best match first. ${all ? `${num(all)} ${all === 1 ? 'has' : 'have'} ${them}.` : `No stream has ${them}.`}`
             : feed.total == null ? `${num(count)} streams shown.` : `${num(count)} of ${num(Math.max(feed.total, count))} live streams shown.`,
           S.sort !== 'watched' && feed.next != null && 'Sorting covers the streams shown so far.',
@@ -599,6 +617,8 @@ function drawFeed() {
   if (view === 'browse') {
     $('summary').textContent = summary;
     $('summary').classList.toggle('bad', !!feed.error);
+    $('named').hidden = !named;
+    if ($('named').firstChild !== (named?.card ?? null)) $('named').replaceChildren(...(named ? [named.card] : []));
     for (const r of rooms) if (!feed.cards.has(r.name)) feed.cards.set(r.name, card(r));
     const box = $('cards'), cards = rooms.map((r) => feed.cards.get(r.name));
     if ([...box.children].every((c, i) => c === cards[i])) box.append(...cards.slice(box.children.length));   // keeps the focus
@@ -804,6 +824,7 @@ function smallCols(small, W) {
   return small <= 5 ? Math.min(5, most) : Math.max(Math.min(4, most), Math.ceil(small / Math.ceil(small / most)));
 }
 const STOPPED = { private: 'In a private show', group: 'In a group show', hidden: 'In a hidden show', away: 'Away from the camera', 'password protected': 'Now needs a password', missing: 'No room has this name' };
+const notLive = (status) => (status === 'offline' ? 'Offline' : STOPPED[status] || 'Not showing video');
 
 const muteButton = (cls) => {
   const any = sound.size > 0, label = any ? 'Mute all' : 'Unmute all';

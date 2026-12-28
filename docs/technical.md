@@ -227,7 +227,7 @@ Chaturbate does not document the parts used here, and they can change without no
 
 **Tags in use** (`/api/ts/hashtags/tag-table-data/`) takes `page`, `limit` (100 at most) and one category as `g`. It gives each tag with its number of live rooms. A room carries at most five tags.
 
-**Room state** (`/api/chatvideocontext/<room>/`) gives `room_status`, `num_viewers` and `room_title`. A 404 means there is no such room.
+**Room state** (`/api/chatvideocontext/<room>/`) gives `room_status`, `num_viewers` and `room_title`. A 404 means there is no such room. The room list and Chaturbate's own search leave offline rooms out, so a search for a full name also asks here. Part of a name finds live rooms only.
 
 **Player** (`/embed/<room>/`)
 

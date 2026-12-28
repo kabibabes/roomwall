@@ -31,7 +31,8 @@
   }
   const status = (p) => Object.fromEntries(p.get('names').split(',').map((name) => {
     const r = rooms.find((x) => x.name === name);
-    return [name, !r || name === AWAY ? { status: 'offline', viewers: 0, subject: '' } : { status: 'public', viewers: Math.round(r.viewers * (0.97 + Math.random() * 0.06)), subject: r.subject }];
+    if (!r) return [name, { status: 'missing', viewers: 0, subject: '' }];
+    return [name, name === AWAY ? { status: 'offline', viewers: 0, subject: '' } : { status: 'public', viewers: Math.round(r.viewers * (0.97 + Math.random() * 0.06)), subject: r.subject }];
   }));
   const answers = { '/api/rooms': list, '/api/tags': tagCounts, '/api/status': status };
   const real = window.fetch;

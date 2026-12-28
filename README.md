@@ -56,6 +56,7 @@ To use a VPN, choose the categories or open it on your phone, [set it up with Do
 ## Getting around
 
 - **Heart and star.** The heart puts a room on your wall. The star saves it as a favourite.
+- **Offline rooms.** The list shows live rooms only. Search for a room's full name to find it while it is offline, then press its star.
 - **Sizes.** Spotlight is one large stream with small ones below it. Fit shows every stream in the window at the largest size that fits. Small, Medium and Large show them all at the same size.
 - **Other tabs.** The streams stop while Roomwall's tab is not in front, and start again when you come back.
 - **Theatre mode.** The round button at the bottom right holds the settings. Point at it to see Leave as well.

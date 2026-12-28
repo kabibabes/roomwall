@@ -275,7 +275,7 @@ body { background: radial-gradient(900px 520px at 88% -8%, #a80f4c 0, transparen
 .fave-row { margin-top: 12px; padding: 2px 2px 8px; display: flex; gap: 12px; overflow-x: auto; }
 .fave { position: relative; width: 176px; flex: none; display: flex; flex-direction: column; gap: 6px; }
 .fave .pic { border-radius: 12px; }
-.fave.away .pic { opacity: .45; cursor: default; }
+:is(.fave, .card).away .pic { opacity: .45; cursor: default; }
 @media (max-width: 1500px) {
   .marquee img { height: 68px; }
 }
@@ -363,13 +363,14 @@ body.theatre { padding-bottom: 0; }
 }
 @media (hover: hover) {
   .theatre .card > .star, .theatre .card-body, .theatre .flag { opacity: 0; transition: opacity .12s; }
-  .theatre .card:is(:hover, :has(:focus-visible)) :is(.star, .card-body, .flag) { opacity: 1; }
+  .theatre .card:is(:hover, .away, :has(:focus-visible)) :is(.star, .card-body, .flag) { opacity: 1; }
 }
 /* A finger cannot point, so touch screens keep the name and viewers in small text. A tap opens the popup, which has the buttons. */
 @media (hover: none) {
-  .theatre .card > .star, .theatre .card .btn { display: none; }
+  .theatre .card:not(.away) > .star, .theatre .card .btn { display: none; }
   .theatre .card-body { padding: 14px 8px 3px; background: linear-gradient(transparent, rgb(16 2 10 / .75)); }
   .theatre .card .split { width: 100%; flex-direction: row; align-items: baseline; gap: 8px; }
+  .theatre .card.away .split { width: auto; min-width: 0; }
   .theatre .card h3 { font-size: 14px; }
   .theatre .card .split .soft { font-size: 13px; }
   .theatre .card .wide { display: none; }
