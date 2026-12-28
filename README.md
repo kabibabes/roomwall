@@ -59,7 +59,7 @@ To use a VPN, choose the categories or open it on your phone, [set it up with Do
 - **Offline rooms.** The list shows live rooms only. Search for a room's full name to find it while it is offline, then press its star.
 - **Sizes.** Spotlight is one large stream with small ones below it. Fit shows every stream in the window at the largest size that fits. Small, Medium and Large show them all at the same size.
 - **Other tabs.** The streams stop while Roomwall's tab is not in front, and start again when you come back.
-- **Theatre mode.** The round button at the bottom right holds the settings. Point at it to see Exit as well.
+- **Theatre mode.** The round button at the bottom right holds the settings. Drag it anywhere, and it stays there. Point at it to see Exit as well.
 - **Hide everything.** Press the key left of 1, or the crossed-out eye: at the top right, in the bar at the bottom on a phone, and beside Exit in Theatre mode. The same key brings you back, and so does the icon at the top left of the sheet. The address bar and your browser history stay as they are.
 - **Clear wall** empties the wall, and Undo brings the streams back.
 - **Each browser** keeps its own wall and favourites.

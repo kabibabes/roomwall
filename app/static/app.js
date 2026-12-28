@@ -12,7 +12,7 @@ const SIZES = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']];
 // Fit picks the number in a row that shows every stream in the window at the largest size.
 const WALL_SIZES = [['spotlight', 'Spotlight'], ['fit', 'Fit'], ...SIZES], IN_A_ROW = { small: 4, medium: 3, large: 2 };
 const NO_FILTERS = { genders: [], region: '', least: 0, tags: [], fresh: false };
-const DEFAULTS = { q: '', ...NO_FILTERS, sort: 'watched', wall: [], wallSize: 'spotlight', details: false, faves: [], theatre: false, size: 'medium' };
+const DEFAULTS = { q: '', ...NO_FILTERS, sort: 'watched', wall: [], wallSize: 'spotlight', details: false, faves: [], theatre: false, spot: null, size: 'medium' };
 const FAVES_MAX = 45;   // five status requests a minute at most
 const TAGS_MAX = 4;     // tags in one search, as on the server
 const SENT_MAX = 50;    // rooms taken from one address
@@ -656,13 +656,13 @@ function setTheatre(on) {
   if (on && !S.toldTheatre) {
     S.toldTheatre = true; save();
     const what = view === 'wall' ? 'video' : 'picture';
-    notice(`${!touch.matches ? `Point at a ${what} for its name and buttons.` : view === 'wall' ? 'Tap a video for its name and buttons.' : 'Tap a picture to open it.'} The round button at the bottom right holds the settings and the way out.`, 9000);
+    notice(`${!touch.matches ? `Point at a ${what} for its name and buttons.` : view === 'wall' ? 'Tap a video for its name and buttons.' : 'Tap a picture to open it.'} The round button at the bottom right holds the settings and the way out. Drag it anywhere you like.`, 9000);
   }
 }
 function drawTheatre() {
   document.body.classList.toggle('theatre', S.theatre);
   document.body.dataset.size = S.size;
-  fit(); drawBooth(); wake(); fillTheatre();
+  fit(); drawBooth(); placeCorner(); wake(); fillTheatre();
 }
 function drawBooth() {
   if (!S.theatre) return;
@@ -678,6 +678,68 @@ function drawBooth() {
     sized(segments('Picture size', SIZES, S.size, (v) => { S.size = v; save(); drawTheatre(); })),
     field('Sort by', sortSelect()), filterForm(), hideButton(),
   ]));
+}
+/* The settings button stays where you drag it. S.spot holds its place as two parts of the free room, from 0 to 1, so it
+   also fits after the window turns or changes size. Exit and Hide stand beside it, on the side with more room, or above
+   or below it where the window is too narrow. The menu opens where it has the most room. */
+const ROUND = 56, EDGE = 8;
+function placeCorner() {
+  const box = $('corner').parentElement, menu = $('booth'), W = document.documentElement.clientWidth, H = innerHeight;
+  const put = (el, css) => Object.assign(el.style, { left: '', right: '', top: '', bottom: '', maxHeight: '', ...css });
+  box.classList.toggle('moved', !!S.spot);
+  if (!S.spot) { box.classList.remove('first', 'stack'); put(box, {}); put(menu, {}); return; }
+  if (!$('corner').offsetWidth) return;      // not on screen, so nothing can be measured
+  const x = EDGE + S.spot.x * (W - ROUND - 2 * EDGE), y = EDGE + S.spot.y * (H - ROUND - 2 * EDGE);
+  const west = x + ROUND / 2 < W / 2, up = y + ROUND / 2 > H / 2;
+  const beside = [...box.querySelectorAll('.leave')].reduce((sum, b) => sum + b.offsetWidth + 10, EDGE);
+  const stack = beside > (west ? W - x - ROUND : x), tall = stack ? 2 * (ROUND + 10) : 0;
+  box.classList.toggle('stack', stack);
+  box.classList.toggle('first', stack ? !up : west);
+  box.style.alignItems = stack ? (west ? 'flex-start' : 'flex-end') : '';
+  put(box, { ...(west ? { left: `${x}px`, right: 'auto' } : { right: `${W - x - ROUND}px` }), ...(up ? { bottom: `${H - y - ROUND}px` } : { top: `${y}px`, bottom: 'auto' }) });
+  const above = y - 24 - (up ? tall : 0), below = H - y - ROUND - 24 - (up ? 0 : tall), wide = Math.min(340, W - 32);
+  put(menu, { left: `${Math.max(16, Math.min(W - wide - 16, west ? x : x + ROUND - wide))}px`, right: 'auto',
+    ...(above > below ? { top: 'auto', bottom: `${H - 12 - above}px`, maxHeight: `${above}px` } : { top: `${H - 12 - below}px`, bottom: 'auto', maxHeight: `${below}px` }) });
+}
+function moveCorner(x, y) {
+  const part = (at, room) => Math.max(0, Math.min(1, (at - EDGE) / Math.max(1, room - ROUND - 2 * EDGE)));
+  S.spot = { x: part(x, document.documentElement.clientWidth), y: part(y, innerHeight) };
+  placeCorner();
+}
+{
+  const round = $('corner'), box = round.parentElement;
+  let held = null, dropped = 0;
+  round.addEventListener('pointerdown', (e) => {
+    if (e.button || !e.isPrimary) return;
+    dropped = 0;      // a new press is a real one, however soon it comes
+    const r = round.getBoundingClientRect();
+    held = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moving: false };
+    round.setPointerCapture(e.pointerId);
+  });
+  round.addEventListener('pointermove', (e) => {
+    if (!held || !round.hasPointerCapture(e.pointerId)) return;
+    if (!held.moving && Math.hypot(e.clientX - held.x, e.clientY - held.y) < 8) return;     // a tap may shake a little
+    if (!held.moving) {
+      held.moving = true; box.classList.add('dragging');
+      if ($('booth').matches(':popover-open')) $('booth').hidePopover();
+    }
+    moveCorner(e.clientX - held.dx, e.clientY - held.dy);
+  });
+  round.addEventListener('lostpointercapture', () => {
+    if (held?.moving) { dropped = Date.now(); box.classList.remove('dragging'); save(); }
+    held = null;
+  });
+  round.addEventListener('click', (e) => { if (Date.now() - dropped < 400) { e.preventDefault(); e.stopPropagation(); } }, true);     // letting go does not open the menu
+  round.addEventListener('contextmenu', (e) => { if (held) e.preventDefault(); });
+  round.addEventListener('touchmove', (e) => { if (held?.moving && e.cancelable) e.preventDefault(); }, { passive: false });     // else a fast drag counts as a scroll, and the next tap is lost
+  // The arrow keys alone scroll the page, so moving the button takes Shift as well.
+  round.addEventListener('keydown', (e) => {
+    const by = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key];
+    if (!by || !e.shiftKey) return;
+    e.preventDefault();
+    const r = round.getBoundingClientRect();
+    moveCorner(r.left + by[0], r.top + by[1]); save();
+  });
 }
 /* The corner button, and the names on the wall, show for a moment after the mouse, a finger or a key moves. */
 let resting, blind = false;
@@ -1103,7 +1165,7 @@ function openDrawer(open) {
   const inside = $('drawer').contains(document.activeElement);
   $('drawer').hidden = !open;
   if (!open) {
-    swapAt = null; filtersOpen = false; drawWall(); $('drawer').replaceChildren();
+    swapAt = null; filtersOpen = false; drawWall(); placeCorner(); $('drawer').replaceChildren();
     for (const k in drawer) delete drawer[k];
     if (inside) focusKey(openedFrom || 'add');
     return;
@@ -1201,7 +1263,7 @@ addEventListener('storage', (e) => {
   document.querySelectorAll('[data-fave]').forEach(syncFave);
   draw(); drawFaves(); checkStates(); checkFaves();
 });
-addEventListener('resize', () => { fit(); fillTheatre(); });
+addEventListener('resize', () => { fit(); placeCorner(); fillTheatre(); });
 addEventListener('scroll', () => { down = scrollY >= lastTop; lastTop = scrollY; fillTheatre(); }, { passive: true });
 document.addEventListener('scrollend', glide);
 for (const type of ['pointermove', 'pointerover', 'pointerdown', 'keydown']) addEventListener(type, wake, { passive: true });

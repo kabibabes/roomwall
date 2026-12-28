@@ -406,7 +406,7 @@ body.theatre { padding-bottom: 0; }
 /* The corner: settings, and beside it the way out while you point at the corner. */
 .theatre .corner { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 15; display: flex; align-items: center; gap: 10px; pointer-events: none; }
 .theatre .corner:hover { pointer-events: auto; }     /* so the gap between the two buttons does not lose the pointer */
-.round { position: relative; width: 56px; height: 56px; display: grid; place-items: center; border: 0; border-radius: 50%; background: linear-gradient(100deg, #ff3d8b, #ff7a4d); color: var(--on-pick); }
+.round { position: relative; width: 56px; height: 56px; display: grid; place-items: center; border: 0; border-radius: 50%; background: linear-gradient(100deg, #ff3d8b, #ff7a4d); color: var(--on-pick); touch-action: none; user-select: none; -webkit-user-select: none; }
 body:has(#drawer:not([hidden])) .corner { display: none; }     /* it would lie over the list */
 .round, .leave { box-shadow: 0 4px 24px rgb(0 0 0 / .6); opacity: 0; transition: opacity .2s; }
 .round { pointer-events: auto; }
@@ -416,6 +416,13 @@ body:has(#drawer:not([hidden])) .corner { display: none; }     /* it would lie o
 }
 .btn.leave { order: -1; min-height: 56px; padding: 0 24px; background: var(--panel); border-color: var(--pick); font-size: 18px; }     /* stays reachable with the Tab key */
 .btn.leave:hover { background: var(--raised); }
+/* Dragged to another place: Exit and Hide may stand after the settings button, or above or below it. */
+.corner.first .leave { order: 1; }
+.corner.stack { flex-direction: column; }
+.theatre .corner.moved .round::after { inset: 0; }
+.theatre .corner.moved:hover::before { inset: -20px; }
+.corner.dragging .leave { visibility: hidden; }
+.theatre .corner.dragging .round { cursor: grabbing; opacity: 1; visibility: visible; }
 .btn.veil { width: 56px; padding: 0; flex: none; border-radius: 50%; }
 .awake .round, .corner:is(:hover, :has(:focus-visible)) .round, body:has(.booth:popover-open) .round { opacity: 1; }
 .corner:is(:hover, :has(:focus-visible)) .leave, body:has(.booth:popover-open) .leave { opacity: 1; pointer-events: auto; }
