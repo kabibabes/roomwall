@@ -849,7 +849,7 @@ function drawTools() {
 const footHide = () => button('Hide everything', 'hide', 'bare eye', () => hide(true), { key: 'hide-foot', 'aria-label': 'Hide everything', title: 'Hide everything' });
 function drawFoot() {
   rebuild($('foot'), view === 'wall'
-    ? [muteButton('bare'), clearButton('bare'), button('Add stream', 'plus', 'pick', () => pickFor(null), { key: 'add', 'aria-label': 'Add stream', title: 'Add stream' }), footHide(), theatreButton('')]
+    ? [muteButton('bare'), clearButton('bare'), button('Add', 'plus', 'pick', () => pickFor(null), { key: 'add', 'aria-label': 'Add stream', title: 'Add stream' }), footHide(), theatreButton('')]
     : [h('div', { class: 'foot-minis' }, S.wall.slice(0, 5).map((r) => h('div', { class: 'mini' }, picture(r)))), footHide(), h('a', { class: 'btn pick', href: '#wall' }, 'Open wall')]);
 }
 function takeOff(name) {
@@ -920,7 +920,8 @@ function drawTile(t, room, i) {
   t.el.style.order = i ? i + 1 : 0;
   t.el.classList.toggle('lead', spotlit() && i === 0);
   t.el.classList.toggle('loud', loud && !stopped);
-  t.viewers.textContent = stopped ? '' : watching(st?.viewers ?? room.viewers);
+  const viewers = stopped ? null : st?.viewers ?? room.viewers;
+  t.viewers.replaceChildren(...(viewers == null ? [] : [num(viewers), h('span', { class: 'wide' }, ' watching')]));
   t.sound.replaceChildren(icon(loud ? 'on' : 'off'));
   t.sound.hidden = stopped;
   t.sound.setAttribute('aria-label', loud ? `Sound is on for ${name}. Turn it off` : `Play sound from ${name}`);
