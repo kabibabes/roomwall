@@ -412,7 +412,7 @@ body:has(#drawer:not([hidden])) .corner { display: none; }     /* it would lie o
 .round { pointer-events: auto; }
 @media (hover: hover) {
   .round::after { content: ""; position: absolute; inset: -14px -20px -20px -10px; }                         /* the very corner of the window counts too */
-  .corner:hover::before { content: ""; position: absolute; z-index: -1; inset: -60px -20px -20px -40px; }   /* room for a curved path to Leave */
+  .corner:hover::before { content: ""; position: absolute; z-index: -1; inset: -60px -20px -20px -40px; }   /* room for a curved path to Exit */
 }
 .btn.leave { order: -1; min-height: 56px; padding: 0 24px; background: var(--panel); border-color: var(--pick); font-size: 18px; }     /* stays reachable with the Tab key */
 .btn.leave:hover { background: var(--raised); }
