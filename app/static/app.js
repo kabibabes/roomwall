@@ -708,12 +708,14 @@ function moveCorner(x, y) {
 }
 {
   const round = $('corner'), box = round.parentElement;
+  // Its place at full size. At rest on a phone it is drawn at half size around the same middle.
+  const place = () => { const r = round.getBoundingClientRect(); return { x: (r.left + r.right - ROUND) / 2, y: (r.top + r.bottom - ROUND) / 2 }; };
   let held = null, dropped = 0;
   round.addEventListener('pointerdown', (e) => {
     if (e.button || !e.isPrimary) return;
     dropped = 0;      // a new press is a real one, however soon it comes
-    const r = round.getBoundingClientRect();
-    held = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moving: false };
+    const r = place();
+    held = { x: e.clientX, y: e.clientY, dx: e.clientX - r.x, dy: e.clientY - r.y, moving: false };
     round.setPointerCapture(e.pointerId);
   });
   round.addEventListener('pointermove', (e) => {
@@ -737,8 +739,8 @@ function moveCorner(x, y) {
     const by = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key];
     if (!by || !e.shiftKey) return;
     e.preventDefault();
-    const r = round.getBoundingClientRect();
-    moveCorner(r.left + by[0], r.top + by[1]); save();
+    const r = place();
+    moveCorner(r.x + by[0], r.y + by[1]); save();
   });
 }
 /* The corner button, and the names on the wall, show for a moment after the mouse, a finger or a key moves. */
@@ -748,7 +750,7 @@ function wake(e) {
   if (e?.type === 'pointerdown') {
     // On the wall a tap brings up the name and buttons of the tapped video only. The video with sound keeps its own taps, so its strip comes up with any tap.
     const tile = e.target.closest?.('.tile'), awake = document.body.classList.contains('awake');
-    blind = touch.matches && (tile ? !(tile.classList.contains('shown') || (awake && tile.classList.contains('loud'))) : !awake);
+    blind = touch.matches && !$('booth').matches(':popover-open') && (tile ? !(tile.classList.contains('shown') || (awake && tile.classList.contains('loud'))) : !awake);
     for (const t of document.querySelectorAll('.tile.shown')) if (t !== tile) t.classList.remove('shown');
     tile?.classList.add('shown');
   } else if (e?.type === 'keydown') blind = false;
@@ -759,12 +761,12 @@ function wake(e) {
   resting = setTimeout(() => {
     document.body.classList.remove('awake');
     for (const t of document.querySelectorAll('.tile.shown')) t.classList.remove('shown');
-  }, 2500);
+  }, 3000);
 }
 /* On a touch screen the first tap only brings up the names and buttons. It never presses one that was still hidden. */
 addEventListener('click', (e) => {
   if (!blind || !S.theatre) return;
-  if (e.target.closest(view === 'browse' ? '#corner, .leave' : '.strip, .leave') || e.target.classList.contains('screen')) { e.preventDefault(); e.stopPropagation(); }
+  if (e.target.closest(view === 'browse' ? '#corner, .leave' : '#corner, .strip, .leave') || e.target.classList.contains('screen')) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 /* Reads the next rooms while the end of the list is less than one window away. */
 const canLoadMore = () => !feed.loading && !feed.error && feed.grew && feed.next != null && feed.rooms.length > 0;
