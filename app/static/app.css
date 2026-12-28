@@ -416,6 +416,7 @@ body:has(#drawer:not([hidden])) .corner { display: none; }     /* it would lie o
 }
 .btn.leave { order: -1; min-height: 56px; padding: 0 24px; background: var(--panel); border-color: var(--pick); font-size: 18px; }     /* stays reachable with the Tab key */
 .btn.leave:hover { background: var(--raised); }
+.btn.veil { width: 56px; padding: 0; flex: none; border-radius: 50%; }
 .awake .round, .corner:is(:hover, :has(:focus-visible)) .round, body:has(.booth:popover-open) .round { opacity: 1; }
 .corner:is(:hover, :has(:focus-visible)) .leave, body:has(.booth:popover-open) .leave { opacity: 1; pointer-events: auto; }
 @media (hover: none) {

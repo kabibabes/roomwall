@@ -702,7 +702,7 @@ function wake(e) {
 /* On a touch screen the first tap only brings up the names and buttons. It never presses one that was still hidden. */
 addEventListener('click', (e) => {
   if (!blind || !S.theatre) return;
-  if (e.target.closest(view === 'browse' ? '#corner, #leave' : '.strip, #leave') || e.target.classList.contains('screen')) { e.preventDefault(); e.stopPropagation(); }
+  if (e.target.closest(view === 'browse' ? '#corner, .leave' : '.strip, .leave') || e.target.classList.contains('screen')) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 /* Reads the next rooms while the end of the list is less than one window away. */
 const canLoadMore = () => !feed.loading && !feed.error && feed.grew && feed.next != null && feed.rooms.length > 0;
@@ -733,7 +733,7 @@ let beside = null;
 addEventListener('pointerdown', (e) => {
   const r = $('preview').getBoundingClientRect(), out = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
   beside = $('preview').open ? (e.target === $('preview') && out ? $('preview') : null)
-    : $('booth').matches(':popover-open') && !e.target.closest?.('#booth, #corner, #leave, #notice') ? $('booth') : null;
+    : $('booth').matches(':popover-open') && !e.target.closest?.('#booth, #corner, .leave, #notice') ? $('booth') : null;
 }, true);
 addEventListener('click', (e) => {
   if (!beside || !e.detail) return;      // no detail: a key pressed the button
@@ -1231,6 +1231,8 @@ $('corner').append(icon('sliders', 24));
 $('hide').append(icon('hide'));
 $('hide').addEventListener('click', () => hide(true));
 $('leave').addEventListener('click', () => setTheatre(false));
+$('veil').append(icon('hide', 24));
+$('veil').addEventListener('click', () => hide(true));
 phone.addEventListener('change', () => { drawTheatre(); changed(); });
 setInterval(() => { checkStates(); checkFaves(); }, 60000);
 setInterval(refreshPictures, 15000);
