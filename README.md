@@ -53,6 +53,12 @@ The rooms in these pictures are invented.
 
 To use a VPN, choose the categories or open it on your phone, [set it up with Docker Compose](docs/technical.md#setting-it-up-with-docker-compose) instead.
 
+**Where it was tested**
+
+- **Tested and working:** on your own computer or over Tailscale, with a VPN or proxy.
+- **Not tested:** at home without a proxy, or on a public domain.
+- **Does not work:** Cloudflare Workers. Chaturbate refused them in December 2026.
+
 ## Getting around
 
 - **Heart and star.** The heart puts a room on your wall. The star saves it as a favourite.
