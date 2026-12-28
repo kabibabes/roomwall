@@ -42,6 +42,7 @@ function load() {
     // Before several tags were possible, one was kept as text.
     s.tags = (Array.isArray(s.tags) && s.tags.length ? s.tags : [s.tag]).filter((t) => typeof t === 'string' && t).slice(0, TAGS_MAX);
     delete s.tag;
+    s.q = '';      // a search ends with a refresh; the filters and the sort stay
     s.genders = CATEGORIES.length > 1 ? s.genders.filter((g) => CATEGORIES.some(([v]) => v === g)) : [];
     return s;
   } catch { return { ...DEFAULTS }; }
@@ -462,6 +463,12 @@ function filterForm() {
   ];
 }
 let typing;
+/* A search ends when you change the page or open the wall's list again. The filters and the sort stay. */
+function endSearch() {
+  if (!S.q) return;
+  clearTimeout(typing); request?.abort();
+  S.q = ''; feed = emptyFeed();
+}
 function searchBox(label) {
   const input = h('input', { type: 'search', key: 'q', 'aria-label': 'Search streams', placeholder: label, value: S.q, maxlength: 80, autocapitalize: 'none', oninput: () => {
     S.q = input.value; clearTimeout(typing); typing = setTimeout(() => { save(); loadRooms(); }, 450); } });
@@ -1086,6 +1093,7 @@ async function checkStates() {
 const drawer = {};
 let openedFrom;
 function pickFor(index) {
+  if ($('drawer').hidden) endSearch();
   swapAt = index;
   openedFrom = document.activeElement?.dataset?.key;
   openDrawer(true);
@@ -1161,9 +1169,10 @@ addEventListener('keydown', (e) => {
 
 /* ---------- start ---------- */
 function route() {
-  const sent = takeSent();
+  const sent = takeSent(), before = view;
   view = location.hash === '#wall' ? 'wall' : 'browse';
   if (view === 'browse') { sound.clear(); if (!$('drawer').hidden) openDrawer(false); }
+  if (view !== before) endSearch();
   document.body.dataset.view = view;
   $('browse-page').hidden = view !== 'browse';
   $('wall-page').hidden = view !== 'wall';
