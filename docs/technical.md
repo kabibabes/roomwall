@@ -270,7 +270,7 @@ docker compose build
 docker compose run --rm --no-deps -T -v ./tests:/tests:ro roomwall python /tests/check_basics.py
 ```
 
-They print `ok` when everything passes. For each release, `.github/workflows/image.yml` tries the image and publishes it as `ghcr.io/kabibabes/roomwall`, for Intel, AMD and 64-bit ARM computers such as a Raspberry Pi. Exact versions of every library are in `app/requirements.txt`; the ones chosen by hand are in `app/requirements.in`.
+They print `ok` when everything passes. After every push to `main`, and for each release, `.github/workflows/image.yml` runs these checks, tries the image and publishes it as `ghcr.io/kabibabes/roomwall`, for Intel, AMD and 64-bit ARM computers such as a Raspberry Pi. Exact versions of every library are in `app/requirements.txt`; the ones chosen by hand are in `app/requirements.in`.
 
 `design/logo.html` draws the picture in `app/static/logo.jpg`. Open it in a browser to change it. The pictures in the README show invented rooms, with two categories listed.
 

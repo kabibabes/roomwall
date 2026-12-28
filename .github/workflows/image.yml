@@ -1,12 +1,16 @@
-# Builds the ready-made image for each release, and by hand from the Actions page.
+# Checks and publishes the ready-made image after every push to main, for each release, and by hand from the Actions page.
 name: Image
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 permissions:
   contents: read
   packages: write
+# One at a time, so an older push never replaces a newer image.
+concurrency:
+  group: image
 jobs:
   image:
     runs-on: ubuntu-24.04
@@ -32,6 +36,7 @@ jobs:
             curl -fsS http://127.0.0.1:8982/health
             curl -fsS http://127.0.0.1:8982/ | grep -q '<title>Roomwall</title>'
             docker compose exec -T roomwall test -s /licenses/LICENSE
+            docker compose run --rm --no-deps -T -v ./tests:/tests:ro roomwall python /tests/check_basics.py
             docker compose down
           done
 
@@ -40,7 +45,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      # A release v1.2.3 becomes 1.2.3, 1.2 and latest. A build by hand becomes the name of its branch.
+      # A push to main becomes main and latest. A release v1.2.3 becomes 1.2.3, 1.2 and latest.
       - id: names
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
@@ -49,6 +54,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=ref,event=branch
+            type=raw,value=latest,enable={{is_default_branch}}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
