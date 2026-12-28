@@ -158,7 +158,9 @@ html:not(:has(.theatre)) { overflow-y: scroll; }
 /* A narrow stream shows the number of viewers without the word, and a long name gives way to it. */
 @container tile (max-width: 460px) { .strip .wide { display: none; } }
 @container tile (min-width: 260px) { .lead .strip .watching { flex: 1 0 auto; } }
+@container tile (max-width: 230px) { .strip { padding-left: 8px; } .strip .ib { width: 36px; } }     /* room for three buttons and some of the name */
 @container tile (max-width: 170px) {
+  .strip .trade { display: none; }
   .tile:has(.stopped) .spot { display: none; }
   .strip { padding-left: 8px; } .strip strong { margin-right: 2px; } .strip .ib { width: 36px; }     /* the speaker button stays, so the name gives way */
   .stopped p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

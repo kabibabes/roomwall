@@ -971,11 +971,12 @@ function makeTile(room) {
     screen: h('div', { class: 'screen' }), viewers: h('span', { class: 'soft watching' }),
     sound: iconButton('off', '', () => setSound(name, !sound.has(name))),
     lead: iconButton('lead', `Put ${name} in the spotlight`, () => { S.wallSize = 'spotlight'; trade(0, at(name)); }, { class: 'ib spot' }),
+    swap: iconButton('swap', `Swap ${name} for another stream`, () => pickFor(at(name)), { class: 'ib trade', key: `swap-${name}` }),
     // The large stream's details stay shut until this is pressed, and the choice is kept.
     about: iconButton('info', 'Stream details', () => { S.details = !S.details; save(); drawWall(); }, { class: 'ib about' }),
   };
   t.el = h('article', { class: 'tile', 'aria-label': name }, t.screen, t.about, h('div', { class: 'strip' },
-    h('strong', { title: name }, name), t.viewers, t.sound, t.lead, iconButton('x', `Take ${name} off the wall`, () => takeOff(name), { class: 'ib take' })));
+    h('strong', { title: name }, name), t.viewers, t.sound, t.lead, t.swap, iconButton('x', `Take ${name} off the wall`, () => takeOff(name), { class: 'ib take' })));
   return t;
 }
 function drawTile(t, room, i) {
@@ -992,6 +993,7 @@ function drawTile(t, room, i) {
   t.sound.title = loud ? 'Turn sound off' : 'Play sound';
   t.sound.setAttribute('aria-pressed', String(loud));
   t.lead.hidden = spotlit() && i === 0;
+  t.swap.hidden = stopped;      // the picture's place offers the swap then
   t.about.setAttribute('aria-pressed', String(!!S.details));
   t.about.title = S.details ? 'Hide the details' : 'Show the details';
   const mode = stopped ? `${st.status}|${st.since}` : `play|${loud}`;

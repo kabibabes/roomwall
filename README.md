@@ -27,7 +27,7 @@ There is nothing to learn. Press the heart on a room and it is on your wall.
 - **Pick while you browse Chaturbate.** An optional [browser script](#pick-rooms-on-chaturbate-itself) puts a heart on every room there. Collect as you go, then play them all together with one press.
 - **Nothing in the way.** Theatre mode leaves only the videos, each one whole and as big as your screen allows. Names and buttons show on the one you point at.
 - **Someone at the door?** Press the key left of 1. Your wall turns into a dull office budget and every video stops. Press it again and your wall is back.
-- **No dead screens.** When a room goes private or offline, its place says so and offers you a swap.
+- **No dead screens.** When a room goes private or offline, its place says so and offers you a swap. The two arrows on any stream swap it for another room.
 - **Fits the screen within reach.** Phone, tablet or desktop.
 - **Keeps to itself.** No account, no tracking, and the browser tab says only "Roomwall". Your wall, favourites and filters are saved only in your browser. The videos come straight from Chaturbate, which sees you as it does on its own site.
 
