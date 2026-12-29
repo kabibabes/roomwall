@@ -32,5 +32,9 @@
     paint();
     try { if (name) sessionStorage.setItem(kept, name); else sessionStorage.removeItem(kept); } catch { /* nothing is kept */ }
   };
-  try { if (sessionStorage.getItem(kept)) window.disguise(sessionStorage.getItem(kept)); } catch { /* nothing is kept */ }
+  /* An address that ends in ?hidden opens behind the sheet, for a screen other people may see as it opens. */
+  let was = null;
+  try { was = sessionStorage.getItem(kept); } catch { /* nothing is kept */ }
+  if (!was && new URLSearchParams(location.search).has('hidden')) was = 'Budget';
+  if (was) window.disguise(was);
 }
