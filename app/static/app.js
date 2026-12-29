@@ -112,7 +112,7 @@ let noticeTimer;
 function notice(text, ms = 7000, action) {
   const box = $('notice');
   // An open preview or a full-screen wall hides everything outside itself, so the notice goes inside.
-  (($('preview').open && $('preview')) || document.fullscreenElement || document.body).append(box);
+  (($('preview').open && $('preview')) || (facts.open && facts) || document.fullscreenElement || document.body).append(box);
   box.replaceChildren(text, ...(action ? [action] : []));
   box.style.setProperty('--bar', `${document.querySelector('.bar').offsetHeight}px`);
   box.hidden = false;
@@ -1047,9 +1047,10 @@ function makeTile(room) {
     swap: iconButton('swap', `Swap ${name} for another stream`, () => pickFor(at(name)), { class: 'ib trade', key: `swap-${name}` }),
     // The large stream's details stay shut until this is pressed, and the choice is kept.
     about: iconButton('info', 'Stream details', () => { S.details = !S.details; save(); drawWall(); }, { class: 'ib about' }),
+    more: iconButton('info', `Details of ${name}`, () => showFacts(name), { class: 'ib more', key: `more-${name}` }),
   };
   t.el = h('article', { class: 'tile', 'aria-label': name }, t.screen, t.about, h('div', { class: 'strip' },
-    h('strong', { title: name }, name), t.viewers, t.sound, recsLink(name), t.lead, t.swap, iconButton('x', `Take ${name} off the wall`, () => takeOff(name), { class: 'ib take' })));
+    h('strong', { title: name }, name), t.viewers, t.sound, t.more, recsLink(name), t.lead, t.swap, iconButton('x', `Take ${name} off the wall`, () => takeOff(name), { class: 'ib take' })));
   return t;
 }
 function drawTile(t, room, i) {
@@ -1094,6 +1095,29 @@ function drawInfo() {
       h('a', { class: 'btn line', key: 'page', href: `${SITE}/${encodeURIComponent(r.name)}/`, target: '_blank', rel: 'noreferrer' }, 'Open the room page')));
   if (kept) info.querySelector('.taglist')?.scrollTo(...kept);
 }
+/* Small streams on a touch screen show buttons only. Their information button opens this card with the name and the rest. */
+const facts = h('dialog', { class: 'facts', 'aria-labelledby': 'facts-name', onclick: (e) => { if (e.target === facts) facts.close(); } });
+document.body.append(facts);
+function showFacts(name) {
+  const room = S.wall[at(name)], t = tiles.get(name);
+  if (!room || !t) return;
+  const st = states.get(name), live = !st || st.status === 'public';
+  const more = [];      // the buttons a very small stream has no room for
+  if (!t.swap.hidden && !t.swap.offsetParent) more.push(button('Swap', 'swap', 'line', () => { facts.close(); pickFor(at(name)); }));
+  if (!t.el.querySelector('.recs').offsetParent) {
+    const page = recsLink(name);
+    page.className = 'btn line'; page.append('Recs');
+    more.push(page);
+  }
+  facts.replaceChildren(h('div', { class: 'facts-body' },
+    h('div', { class: 'split' }, h('h2', { id: 'facts-name' }, name), h('span', { class: 'gap' }), faveButton(room), iconButton('x', 'Close details', () => facts.close(), { autofocus: true })),
+    h('p', { class: 'soft' }, live ? [liveFor(room.started), watching(st?.viewers ?? room.viewers)].filter(Boolean).join(' · ') : 'Not live'),
+    h('p', { class: 'subject' }, st?.subject || room.subject),
+    room.tags.length > 0 && h('ul', { class: 'taglist' }, room.tags.map((tag) => h('li', {}, `#${tag}`))),
+    more.length > 0 && h('div', { class: 'facts-more' }, more)));
+  facts.showModal();
+}
+addEventListener('hashchange', () => facts.close());
 const adding = () => !$('drawer').hidden && swapAt == null;
 function drawWall() {
   const stage = $('stage'), names = new Set(S.wall.map((r) => r.name));
@@ -1358,7 +1382,7 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('keydown', (e) => {
   if (document.fullscreenElement?.tagName === 'IFRAME') return;     // one video fills the screen, and only the hide key works there
   const clearing = e.target.type === 'search' && e.target.value;   // the first Escape empties the search box
-  if (e.key === 'Escape' && !$('preview').open && !$('booth').matches(':popover-open')) {
+  if (e.key === 'Escape' && !facts.open && !$('preview').open && !$('booth').matches(':popover-open')) {
     if (!$('drawer').hidden) { if (!clearing) openDrawer(false); } else if (S.theatre) setTheatre(false);
   }
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && $('preview').open && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
