@@ -1035,8 +1035,8 @@ function takeOff(name) {
   $('stage').addEventListener('contextmenu', (e) => { if (drag || start) e.preventDefault(); });               // a long press must not open the browser's menu
   $('stage').addEventListener('click', (e) => { if (Date.now() - dropped < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
-/* The performer's own page, which lists the videos they chose to share. */
-const recsLink = (name) => h('a', { class: 'ib recs', href: `${SITE}/${encodeURIComponent(name)}/`, target: '_blank', rel: 'noreferrer', draggable: 'false', title: 'Recs', 'aria-label': `Recs: open the page of ${name}` }, icon('recs'));
+/* Recorded streams on external archive sites. */
+const recsLink = (name) => iconButton('recs', `Recs for ${name}`, () => showRecs(name), { class: 'ib recs', title: 'Recs' });
 /* A tap on the video never changes sound. Only the speaker button does. */
 function makeTile(room) {
   const { name } = room;
@@ -1105,9 +1105,7 @@ function showFacts(name) {
   const more = [];      // the buttons a very small stream has no room for
   if (!t.swap.hidden && !t.swap.offsetParent) more.push(button('Swap', 'swap', 'line', () => { facts.close(); pickFor(at(name)); }));
   if (!t.el.querySelector('.recs').offsetParent) {
-    const page = recsLink(name);
-    page.className = 'btn line'; page.append('Recs');
-    more.push(page);
+    more.push(button('Recs', 'recs', 'line', () => { facts.close(); showRecs(name); }));
   }
   facts.replaceChildren(h('div', { class: 'facts-body' },
     h('div', { class: 'split' }, h('h2', { id: 'facts-name' }, name), h('span', { class: 'gap' }), faveButton(room), iconButton('x', 'Close details', () => facts.close(), { autofocus: true })),
@@ -1117,7 +1115,18 @@ function showFacts(name) {
     more.length > 0 && h('div', { class: 'facts-more' }, more)));
   facts.showModal();
 }
-addEventListener('hashchange', () => facts.close());
+const recsDialog = h('dialog', { class: 'facts', 'aria-labelledby': 'recs-name', onclick: (e) => { if (e.target === recsDialog) recsDialog.close(); } });
+document.body.append(recsDialog);
+function showRecs(name) {
+  const u = encodeURIComponent(name);
+  recsDialog.replaceChildren(h('div', { class: 'facts-body' },
+    h('div', { class: 'split' }, h('h2', { id: 'recs-name' }, icon('recs'), ' Recs'), h('span', { class: 'gap' }), iconButton('x', 'Close recs', () => recsDialog.close(), { autofocus: true })),
+    h('div', { class: 'facts-more' },
+      h('a', { class: 'btn line', href: `https://www.archivebate.com/profile/${u}/most-popular`, target: '_blank', rel: 'noreferrer' }, 'Archivebate'),
+      h('a', { class: 'btn line', href: `https://www.showcamrips.com/model/en/${u}`, target: '_blank', rel: 'noreferrer' }, 'ShowCamRips'))));
+  recsDialog.showModal();
+}
+addEventListener('hashchange', () => { facts.close(); recsDialog.close(); });
 const adding = () => !$('drawer').hidden && swapAt == null;
 function drawWall() {
   const stage = $('stage'), names = new Set(S.wall.map((r) => r.name));
