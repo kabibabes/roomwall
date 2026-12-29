@@ -60,7 +60,7 @@ const PATHS = {
   off: '<path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>',
   full: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>', swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   lead: '<rect x="3" y="4" width="18" height="10" rx="1"/><path d="M4 19h4M10 19h4M16 19h4"/>',
-  recs: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9v6l5-3z"/>',
+  recs: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/>',
   rows: '<rect x="2" y="5" width="20" height="14" rx="1"/><path d="M2 12h20M8.7 5v14M15.3 5v14"/>',
   hide: '<path d="M3 3l18 18M10 5.6a10 10 0 0 1 2-.2c5 0 8.5 4 9.5 6.6a12 12 0 0 1-2.6 3.8M6.3 7.2A12.6 12.6 0 0 0 2.5 12c1 2.6 4.5 6.6 9.5 6.6a9.9 9.9 0 0 0 4.4-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
