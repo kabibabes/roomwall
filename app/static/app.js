@@ -60,6 +60,7 @@ const PATHS = {
   off: '<path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>',
   full: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>', swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   lead: '<rect x="3" y="4" width="18" height="10" rx="1"/><path d="M4 19h4M10 19h4M16 19h4"/>',
+  recs: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9v6l5-3z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/>',
   rows: '<rect x="2" y="5" width="20" height="14" rx="1"/><path d="M2 12h20M8.7 5v14M15.3 5v14"/>',
   hide: '<path d="M3 3l18 18M10 5.6a10 10 0 0 1 2-.2c5 0 8.5 4 9.5 6.6a12 12 0 0 1-2.6 3.8M6.3 7.2A12.6 12.6 0 0 0 2.5 12c1 2.6 4.5 6.6 9.5 6.6a9.9 9.9 0 0 0 4.4-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
@@ -469,10 +470,72 @@ function endSearch() {
   clearTimeout(typing); request?.abort();
   S.q = ''; feed = emptyFeed();
 }
+/* Usernames that fit the typed text: favourites, the wall and the rooms the search has found so far. */
+function nameMatches(text) {
+  const rooms = new Map([...S.faves, ...S.wall, ...feed.rooms].map((r) => [r.name, r]));
+  const all = [...rooms.values()].filter((r) => r.name.toLowerCase().includes(text));
+  return all.sort((a, b) => b.name.toLowerCase().startsWith(text) - a.name.toLowerCase().startsWith(text));
+}
+let searchFields = 0, refreshSearch = () => {};
 function searchBox(label) {
-  const input = h('input', { type: 'search', key: 'q', 'aria-label': 'Search streams', placeholder: label, value: S.q, maxlength: 80, autocapitalize: 'none', oninput: () => {
-    S.q = input.value; clearTimeout(typing); typing = setTimeout(() => { save(); loadRooms(); }, 450); } });
-  return h('div', { class: 'searchbox' }, icon('search'), input);
+  const id = `search-${++searchFields}`;
+  const list = h('ul', { id, class: 'suggest', role: 'listbox', 'aria-label': 'Matching tags and usernames', hidden: true, onpointerdown: (e) => e.preventDefault() });
+  let active = -1;
+  const options = () => [...list.children];
+  const close = () => { list.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
+  const mark = (i) => {
+    const all = options();
+    if (!all.length) return;
+    active = (i + all.length) % all.length;
+    all.forEach((o, n) => o.setAttribute('aria-selected', String(n === active)));
+    input.setAttribute('aria-activedescendant', all[active].id);
+    all[active].scrollIntoView({ block: 'nearest' });
+  };
+  const chosen = () => { clearTimeout(typing); settled = true; input.value = S.q; close(); if (touch.matches) input.blur(); };
+  const pickTag = (t) => { S.q = ''; S.tags = [...S.tags, t]; chosen(); filtersChanged(); };
+  const pickName = (name) => { S.q = name; chosen(); save(); loadRooms(); };
+  const open = () => {
+    if (!input.isConnected) return;
+    const text = cleanTag(input.value), was = options()[active]?.dataset.pick;
+    if (!text || /chaturbate\.com\//i.test(input.value)) return close();
+    if (!tagsInUse) {
+      tagsInUse = [];
+      api('/api/tags').then((d) => { tagsInUse = d.tags; refreshSearch(); }, () => { tagsInUse = null; });
+    }
+    const tags = S.tags.length < TAGS_MAX ? tagMatches(text).slice(0, 6) : [];
+    const row = (pick, note, onclick) => h('li', { role: 'option', 'aria-selected': 'false', 'data-pick': pick, onclick }, h('span', {}, pick), h('span', { class: 'soft' }, note));
+    list.replaceChildren(
+      ...tags.map(([t, rooms]) => row(`#${t}`, rooms > 0 ? `Tag, ${num(rooms)} rooms` : 'Tag', () => pickTag(t))),
+      ...nameMatches(text).slice(0, 6).map((r) => row(r.name, 'Username', () => pickName(r.name))));
+    options().forEach((o, i) => { o.id = `${id}-${i}`; });
+    if (!list.children.length) return close();
+    list.hidden = false; active = -1;
+    input.setAttribute('aria-expanded', 'true'); input.removeAttribute('aria-activedescendant');
+    const again = was ? options().findIndex((o) => o.dataset.pick === was) : -1;
+    if (again >= 0) mark(again);
+  };
+  const input = h('input', { type: 'search', key: 'q', role: 'combobox', 'aria-label': 'Search streams', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': id,
+    placeholder: label, value: S.q, maxlength: 80, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false',
+    oninput: () => {
+      S.q = input.value; clearTimeout(typing); typing = setTimeout(() => { save(); loadRooms(); }, 450);
+      refreshSearch = () => { if (!list.hidden || (document.activeElement === input && S.q === input.value && !settled)) open(); };
+      settled = false; open();
+    },
+    onclick: () => { if (list.hidden) open(); },
+    onkeydown: (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (list.hidden) open();
+        mark(active < 0 && e.key === 'ArrowUp' ? -1 : active + (e.key === 'ArrowDown' ? 1 : -1));
+      } else if (e.key === 'Escape' && !list.hidden) {
+        e.preventDefault(); e.stopPropagation(); settled = true; close();
+      } else if (e.key === 'Enter') {
+        if (active >= 0) { e.preventDefault(); options()[active].click(); } else { settled = true; close(); }
+      }
+    },
+    onblur: () => { settled = true; close(); } });
+  let settled = true;      // the list stays shut after a choice, Enter or Escape, until more is typed
+  return h('div', { class: 'searching' }, h('div', { class: 'searchbox' }, icon('search'), input), list);
 }
 const sortSelect = () => select('Sort streams', SORTS, S.sort, (v) => { S.sort = v; feed.order = []; save(); drawFilters(); drawFeed(); }, { key: 'sort' });
 const filterToggle = () => button(filtersOpen ? 'Close filters' : activeFilters().length ? `Filters: ${activeFilters().length} on` : 'Filters', filtersOpen ? 'x' : 'sliders', 'line', () => { filtersOpen = !filtersOpen; drawFilters(); }, { key: 'toggle', 'aria-expanded': String(filtersOpen) });
@@ -551,6 +614,7 @@ async function loadRooms(more = false) {
   }
   feed.loading = false;
   drawFeed();
+  refreshSearch();
   fillTheatre();
 }
 const ORDER = { watched: (a, b) => b.viewers - a.viewers, started: (a, b) => (b.started || 0) - (a.started || 0), name: (a, b) => a.name.localeCompare(b.name) };
@@ -745,6 +809,13 @@ function moveCorner(x, y) {
 }
 /* The corner button, and the names on the wall, show for a moment after the mouse, a finger or a key moves. */
 let resting, blind = false;
+/* On a touch screen the information button on the large stream rests at half size, like the settings button in Theatre. */
+let stirring;
+function stir() {
+  document.body.classList.add('stirred');
+  clearTimeout(stirring);
+  stirring = setTimeout(() => document.body.classList.remove('stirred'), 3000);
+}
 function wake(e) {
   if (!S.theatre || (e?.type === 'pointerover' && e.pointerType !== 'mouse')) return;
   if (e?.type === 'pointerdown') {
@@ -964,6 +1035,8 @@ function takeOff(name) {
   $('stage').addEventListener('contextmenu', (e) => { if (drag || start) e.preventDefault(); });               // a long press must not open the browser's menu
   $('stage').addEventListener('click', (e) => { if (Date.now() - dropped < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
+/* The performer's own page, which lists the videos they chose to share. */
+const recsLink = (name) => h('a', { class: 'ib recs', href: `${SITE}/${encodeURIComponent(name)}/`, target: '_blank', rel: 'noreferrer', draggable: 'false', title: 'Recs', 'aria-label': `Recs: open the page of ${name}` }, icon('recs'));
 /* A tap on the video never changes sound. Only the speaker button does. */
 function makeTile(room) {
   const { name } = room;
@@ -976,7 +1049,7 @@ function makeTile(room) {
     about: iconButton('info', 'Stream details', () => { S.details = !S.details; save(); drawWall(); }, { class: 'ib about' }),
   };
   t.el = h('article', { class: 'tile', 'aria-label': name }, t.screen, t.about, h('div', { class: 'strip' },
-    h('strong', { title: name }, name), t.viewers, t.sound, t.lead, t.swap, iconButton('x', `Take ${name} off the wall`, () => takeOff(name), { class: 'ib take' })));
+    h('strong', { title: name }, name), t.viewers, t.sound, recsLink(name), t.lead, t.swap, iconButton('x', `Take ${name} off the wall`, () => takeOff(name), { class: 'ib take' })));
   return t;
 }
 function drawTile(t, room, i) {
@@ -1270,7 +1343,8 @@ addEventListener('storage', (e) => {
 addEventListener('resize', () => { fit(); placeCorner(); fillTheatre(); });
 addEventListener('scroll', () => { down = scrollY >= lastTop; lastTop = scrollY; fillTheatre(); }, { passive: true });
 document.addEventListener('scrollend', glide);
-for (const type of ['pointermove', 'pointerover', 'pointerdown', 'keydown']) addEventListener(type, wake, { passive: true });
+for (const type of ['pointermove', 'pointerover', 'pointerdown', 'keydown']) { addEventListener(type, wake, { passive: true }); addEventListener(type, stir, { passive: true }); }
+stir();
 document.addEventListener('fullscreenchange', fit);
 /* A tab that is not in front plays nothing. This page cannot pause a player, so every player goes, and the
    streams start again when the tab is back. */

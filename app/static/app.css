@@ -57,6 +57,8 @@ input::placeholder { color: var(--soft); opacity: 1; }
 legend { padding: 0; font-weight: 600; font-size: 15px; }
 .searchbox { display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--soft); }
 .searchbox:focus-within { outline: 3px solid var(--pick); outline-offset: 2px; }
+.searching { position: relative; }
+.searching .suggest { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; right: 0; box-shadow: 0 12px 32px #0009; }
 .searchbox svg { flex: none; }
 .searchbox input { flex: 1; height: 50px; border: 0; background: transparent; color: var(--text); font-size: 17px; outline: 0; }
 
@@ -135,6 +137,13 @@ html:not(:has(.theatre)) { overflow-y: scroll; }
 .ib.about[aria-pressed=true] { background: rgb(0 0 0 / .55); color: var(--pick); }
 .stage[data-size=spotlight] .tile.lead .about { display: inline-flex; }
 .theatre .about, .tile:has(.stopped) .about { display: none !important; }
+@media (hover: none) {
+  .about { transition: scale .2s, opacity .2s; }
+  body:not(.stirred) .about:not(:focus-visible) { scale: .5; opacity: .5; }
+  /* A tap needs no better aim than at full size. The wider area stays while the button grows, or that tap would miss. */
+  .about::after { content: ""; position: absolute; inset: 0; transition: inset 0s .4s; }
+  body:not(.stirred) .about::after { inset: -22px; transition: none; }
+}
 /* With the details shut, the large stream's margins fill its row, so the small streams start below it. */
 .stage.plain .tile.lead { margin-inline: calc((100% - var(--lead)) / 2); }
 .screen { aspect-ratio: 16 / 9; background: var(--screen); }
@@ -146,6 +155,7 @@ html:not(:has(.theatre)) { overflow-y: scroll; }
 .strip .watching { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile:not(.lead) .watching { visibility: hidden; }
 .tile.lead strong { font-size: 18px; }
+.recs { color: inherit; text-decoration: none; }
 .ib[aria-pressed=true] { background: var(--sound); color: var(--on-sound); }
 .stopped { height: 100%; padding: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
 .stopped p { font-size: 17px; font-weight: 600; }
@@ -158,7 +168,8 @@ html:not(:has(.theatre)) { overflow-y: scroll; }
 /* A narrow stream shows the number of viewers without the word, and a long name gives way to it. */
 @container tile (max-width: 460px) { .strip .wide { display: none; } }
 @container tile (min-width: 260px) { .lead .strip .watching { flex: 1 0 auto; } }
-@container tile (max-width: 230px) { .strip { padding-left: 8px; } .strip .ib { width: 36px; } }     /* room for three buttons and some of the name */
+@container tile (max-width: 230px) { .strip { padding-left: 8px; } .strip .ib { width: 32px; } }     /* room for four buttons and some of the name */
+@container tile (max-width: 140px) { .strip .recs { display: none; } }
 @container tile (max-width: 170px) {
   .strip .trade { display: none; }
   .tile:has(.stopped) .spot { display: none; }
