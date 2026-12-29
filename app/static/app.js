@@ -18,6 +18,8 @@ const TAGS_MAX = 4;     // tags in one search, as on the server
 const SENT_MAX = 50;    // rooms taken from one address
 const MANY = 9;         // more videos than this can slow a phone or an old computer, so the page says so once
 const GAP = 10, THEATRE_GAP = 2, STRIP = 44, KEY = 'roomwall';
+// Old browser engines space the tiles with a margin on every tile, so each row of the wall is one gap wider there.
+const SPARE = document.documentElement.classList.contains('old-engine') ? GAP : 0;
 
 const $ = (id) => document.getElementById(id);
 const phone = matchMedia('(max-width: 700px)'), touch = matchMedia('(hover: none)'), calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1153,7 +1155,7 @@ function fit() {
   if (view !== 'wall') return fitCards();
   const stage = $('stage'), css = (name, value) => stage.style.setProperty(name, value);
   stage.style.maxWidth = '';     // measure the free width, not the cap set last time
-  const W = stage.clientWidth;
+  const W = stage.clientWidth - (S.theatre ? 0 : SPARE);
   if (S.theatre || !spotlit() || !S.wall.length) return fitRows(W, css);
   snap(false);
   const H = innerHeight - stage.getBoundingClientRect().top - scrollY - 16;
@@ -1247,7 +1249,7 @@ function fitRows(W, css) {
   css('--small', `${cell}px`);
   css('--cols', big ? cols : used);
   css('--span', span);
-  $('stage').style.maxWidth = phone.matches && cell === across ? '' : `${cell * (big ? cols : used) + gap * ((big ? cols : used) - 1)}px`;
+  $('stage').style.maxWidth = phone.matches && cell === across ? '' : `${cell * (big ? cols : used) + gap * ((big ? cols : used) - 1) + (S.theatre ? 0 : SPARE)}px`;
   snap(row > 0);
 }
 async function checkStates() {

@@ -1,0 +1,18 @@
+/* Corrections for the old engine that the automatic conversion cannot work out. Added to the sheet before it is converted. */
+
+/* Scroll bars: the old engine ignores scrollbar-color and scrollbar-width. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .22); border-radius: 5px; }
+
+/* Without real flex gaps the wall's spacing is a margin on every tile. The wall is one gap wider than the page
+   so that a full row still fits; the page script allows for that, and the page hides the overhang. */
+body:not(.theatre) .stage { width: calc(100% + 10px); }
+body:not(.theatre) .wall { overflow-x: hidden; }
+
+/* A stream fills its frame. The frame's height comes from a spacer here, so the stream is laid over the frame. */
+.screen { position: relative; }
+.screen iframe, .show .screen img { position: absolute; top: 0; left: 0; }
+
+/* The large stream alone in its row: the tile spacing must not replace the margin that centres it. */
+body:not(.theatre) .stage.plain .tile.lead { margin-right: calc((100% - var(--lead)) / 2) !important; }

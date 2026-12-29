@@ -212,6 +212,15 @@ Any link can put rooms on a wall: open the page with `#add=` and up to 50 room n
 
 **What is stored.** The wall, favourites and filters stay in the browser, separately for each web address you open Roomwall at. Roomwall has no database and sets no cookies of its own. The server receives searches and room names, because it looks them up. It keeps the answers in memory for a short time and writes neither to its log.
 
+### Old browser engines
+
+Some devices cannot update their browser engine, for example an Android 11 box whose built-in WebView stays at Chrome 83. Roomwall's style sheet uses rules that such an engine does not know. When the `User-Agent` names a Chrome older than 105, or the address ends in `?old`, the page loads two files made on the fly in place of `app.css`:
+
+- `/static/old.css`: `app.css` plus `legacy-extra.css`, rewritten by `app/legacy.py`. Colours in `oklch()`, the `dvh` units, `inset`, spacing between flex items, fixed-shape boxes, `:is()`, `:has()` and container queries all become rules the old engine reads.
+- `/old.js`: the list of `:has()` and container rules, followed by `app/static/compat.js`. The script keeps the matching classes on the page up to date, supplies pop-ups and newer script functions, and adds the class `old-engine` to the page.
+
+Every other browser gets the page unchanged. After a change to `app.css`, open the page with `?old` in a current browser for a first look; the real test is an engine of that age.
+
 ### Notes on Chaturbate's side
 
 Chaturbate does not document the parts used here, and they can change without notice. These notes were correct in December 2026.

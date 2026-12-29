@@ -179,4 +179,13 @@ for value in ("Direct ", "http://127.0.0.1:9"):
     with TestClient(main.app):
         pass
 assert used == [None, "http://127.0.0.1:9"], used
+# Browser engines from before 2022 get the converted style sheet and the helper script; the rest get the page as it is.
+with TestClient(main.app, base_url="http://a.example") as old_check:
+    new_page = old_check.get("/").text
+    old_page = old_check.get("/", headers={"user-agent": "Mozilla/5.0 (Linux; Android 11) Chrome/83.0.4103.120 Safari/537.36"}).text
+    assert 'href="/static/app.css"' in new_page and "/old." not in new_page
+    assert 'href="/static/old.css"' in old_page and 'src="/old.js"' in old_page and "/static/app.css" not in old_page
+    old_css = old_check.get("/static/old.css").text
+    assert not any(word in old_css for word in ("oklch(", ":has(", "@container", "dvh")), "nothing the old engine cannot read is left"
+    assert old_check.get("/old.js").text.startswith("window.OLD_RULES = {")
 print("ok")

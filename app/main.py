@@ -1,5 +1,6 @@
 """Roomwall: browse Chaturbate's live rooms and watch several on one page."""
 import asyncio
+import json
 import logging
 import os
 import re
@@ -9,8 +10,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, HTMLResponse
+import legacy
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -302,9 +304,37 @@ async def health():
     return {"ok": True}
 
 
+_old: dict = {}
+
+
+def old_engine() -> dict:
+    """The page, style sheet and script for an old browser engine, made again whenever a source file changes."""
+    src = [STATIC / "app.css", STATIC / "legacy-extra.css", STATIC / "compat.js"]
+    stamp = [f.stat().st_mtime for f in src]
+    if _old.get("stamp") != stamp:
+        css, rules = legacy.convert(src[0].read_text(encoding="utf-8"), src[1].read_text(encoding="utf-8"))
+        page = PAGE_HTML.replace('href="/static/app.css"', 'href="/static/old.css"').replace(
+            '<script src="/static/disguise.js"', '<script src="/old.js"></script>\n<script src="/static/disguise.js"', 1)
+        _old.update(stamp=stamp, css=css, page=page, js=f"window.OLD_RULES = {json.dumps(rules)};\n{src[2].read_text(encoding='utf-8')}")
+    return _old
+
+
 @app.get("/")
-async def index():
+async def index(request: Request):
+    """Browser engines from before 2022 get a converted style sheet and a helper script; the rest get the page as it is."""
+    if legacy.is_old(request.headers.get("user-agent", "")) or "old" in request.query_params:
+        return HTMLResponse(old_engine()["page"], headers={"Cache-Control": "no-store"})
     return HTMLResponse(PAGE_HTML)
+
+
+@app.get("/static/old.css")
+async def old_css():
+    return Response(old_engine()["css"], media_type="text/css", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/old.js")
+async def old_js():
+    return Response(old_engine()["js"], media_type="text/javascript", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/logo.jpg")
